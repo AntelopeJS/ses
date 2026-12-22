@@ -29,7 +29,6 @@ function refuse(
   );
 }
 
-/** Reads a source to its end, and stops as soon as it holds more than SES takes. */
 async function readBounded(
   attachment: Attachment,
   source: AsyncIterable<Uint8Array>,
@@ -125,7 +124,6 @@ async function resolveAttachment(
   };
 }
 
-/** The base64 length SES receives for these attachments. */
 export function encodedSize(attachments: SesAttachment[]): number {
   return attachments.reduce(
     (size, { RawContent }) =>
@@ -134,7 +132,6 @@ export function encodedSize(attachments: SesAttachment[]): number {
   );
 }
 
-/** Loads attachments from memory, disk or a URL. Refuses the email when one cannot be read or their total is over the limit. */
 export async function resolveAttachments(
   attachments: Attachment[],
   timeout: number,

@@ -41,7 +41,6 @@ function toOutcome(result: BulkEmailEntryResult | undefined): SendOutcome {
 
 type Email = LiteralEmail | TemplatedEmail;
 
-/** The API call that sends some emails, with one outcome per email. */
 type Call<T extends Email> = (
   client: SesClient,
   emails: T[],
@@ -58,7 +57,6 @@ async function sendOne(
     : result;
 }
 
-/** Sends emails with `SendBulkEmail`, or with `SendEmail` when a single one is left to send. */
 async function sendTogether(
   client: SesClient,
   emails: LiteralEmail[],
@@ -81,7 +79,6 @@ async function sendTogether(
   );
 }
 
-/** Waits for a turn within the sending rate, then makes the call. */
 async function atRate<T extends Email>(
   { client, gate, rate }: Runtime,
   lane: Lane,
@@ -117,7 +114,6 @@ function isThrottled(outcome: SendOutcome): boolean {
   return outcome.kind === "failed" && outcome.reason === "throttled";
 }
 
-/** Sends emails in one call, and sends again only those SES throttled, after a growing pause. */
 async function retryThrottled<T extends Email>(
   lane: Lane,
   emails: T[],
@@ -143,7 +139,6 @@ async function retryThrottled<T extends Email>(
   return outcomes;
 }
 
-/** Sends one email with `SendEmail`. */
 export async function deliverOne(
   lane: Lane,
   email: Email,

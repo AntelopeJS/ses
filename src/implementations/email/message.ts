@@ -31,7 +31,6 @@ import { getRuntime } from "./runtime";
 
 const CHARSET = "UTF-8";
 
-/** What `SendBulkEmail` holds once per request, for all its entries. */
 interface Envelope {
   FromEmailAddress: string;
   ReplyToAddresses: string[] | undefined;
@@ -39,21 +38,18 @@ interface Envelope {
   ConfigurationOverrides: ConfigurationOverrides | undefined;
 }
 
-/** What `SendBulkEmail` holds per entry. */
 interface Entry {
   recipients: Recipients;
   headers: MessageHeader[];
   tags: MessageTag[];
 }
 
-/** The parts of a message body, `undefined` when the email has none. */
 export interface LiteralContent {
   subject: string;
   html: string | undefined;
   text: string | undefined;
 }
 
-/** Everything of an email that is checked before any call. Its attachments are still to load. */
 interface CheckedEnvelope {
   envelope: Envelope;
   entry: Entry;
@@ -68,10 +64,8 @@ export interface TemplatedEmail extends CheckedEnvelope {
   template: { name: string; data: string };
 }
 
-/** The options `EmailParams` and `TemplateEmailParams` share. */
 type SharedParams = Omit<EmailParams, "subject" | "text" | "html">;
 
-/** Checks what every email holds, or returns `null` when the whitelist filters out its recipients. */
 function checkEnvelope(params: SharedParams): CheckedEnvelope | null {
   refuseSchedule(params.schedule);
   refuseMessageId(params.messageId);
@@ -146,7 +140,6 @@ function toBody(data: string | undefined) {
   return data === undefined ? undefined : { Data: data, Charset: CHARSET };
 }
 
-/** One email as a `SendEmail` request. */
 export function toSendEmail(
   email: LiteralEmail | TemplatedEmail,
   attachments: SesAttachment[],

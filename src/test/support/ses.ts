@@ -12,12 +12,10 @@ import { ACCESS_KEY_ID } from "../stand-in/account";
 import { StandIn } from "../stand-in/server";
 import type { DeliveredEmail } from "../stand-in/wire";
 
-/** Whether the suites run on a real SES account. See `docs/4.testing.md`. */
 export const IS_LIVE = process.env.SES_TEST_LIVE === "1";
 
 export const SENDER = process.env.SES_TEST_FROM ?? "sender@example.com";
 
-/** A distinct address of the SES mailbox simulator, which accepts every email and costs no reputation. */
 export function recipient(label: string | number): string {
   return `success+${label}@simulator.amazonses.com`;
 }
@@ -29,11 +27,9 @@ function liveConfig(): SesConfig {
   return { defaultSender: { email: SENDER } };
 }
 
-/** The API a suite talks to: a stand-in of its own, or SES itself in a live run. */
 export class SesTarget {
   readonly standIn = new StandIn();
 
-  /** Points the module at the target, with these settings on top. */
   configure(overrides: SesConfig = {}): void {
     openRuntime(
       IS_LIVE
@@ -74,7 +70,6 @@ export function assertDelivered(
   assert.deepStrictEqual({ ...delivered, ...expected }, delivered);
 }
 
-/** The messages of a batch, each with its own recipient, subject, text and `batchId`. */
 export function batchMessages(
   count: number,
   build: (index: number) => Partial<BatchEmailMessage> = () => ({}),
@@ -88,7 +83,6 @@ export function batchMessages(
   }));
 }
 
-/** Checks that a batch answered for each of `batchMessages(count)`, in their order. */
 export function assertInOrder(result: BatchEmailResponse, count: number): void {
   assert.deepStrictEqual(
     result.responses.map(({ index, batchId, recipient: to }) => [
@@ -104,7 +98,6 @@ export function assertInOrder(result: BatchEmailResponse, count: number): void {
   );
 }
 
-/** Checks that an email was not sent, for this reason. The message of the error is left to SES. */
 export function assertNotSent(
   response: EmailResponse | undefined,
   expected: Omit<EmailError, "message">,
@@ -117,7 +110,7 @@ export function assertNotSent(
   assert.deepStrictEqual(error, expected);
 }
 
-function useTarget(): SesTarget {
+export function useSes(): SesTarget {
   const target = new SesTarget();
   before(() => target.standIn.start());
   beforeEach(() => {
@@ -128,11 +121,6 @@ function useTarget(): SesTarget {
   return target;
 }
 
-/** For tests that hold on a real account as well as on the stand-in. */
-export function useSes(): SesTarget {
-  return useTarget();
-}
-
 /** For tests that script the API's failures or read its log. A live run skips them. */
 export function useStandIn(): SesTarget {
   before(function skipLive() {
@@ -140,5 +128,5 @@ export function useStandIn(): SesTarget {
       this.skip();
     }
   });
-  return useTarget();
+  return useSes();
 }

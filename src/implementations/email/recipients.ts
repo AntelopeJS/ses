@@ -4,7 +4,6 @@ import type { EmailAddress, EmailParams } from "@antelopejs/interface-email";
 import { RefusedEmail } from "./outcome";
 import { getRuntime } from "./runtime";
 
-/** SES counts every To, Cc and Bcc address of a message. */
 export const MAX_RECIPIENTS = 50;
 
 const PRINTABLE_ASCII = /^[ -~]*$/;
@@ -55,7 +54,6 @@ function quote(text: string): string {
   return `"${text.replace(/["\\]/g, String.raw`\$&`)}"`;
 }
 
-/** Writes an address as SES takes it: display names outside ASCII go as MIME encoded words. */
 function formatAddress(address: EmailAddress): string {
   if (isAddressString(address)) {
     return address;

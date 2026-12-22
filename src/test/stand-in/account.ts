@@ -26,7 +26,6 @@ import type {
 
 export const ACCESS_KEY_ID = "AKIDEXAMPLE";
 
-/** SES allows short bursts over the rate, so a second is counted a little short. */
 const RATE_WINDOW_MS = 900;
 
 interface Content {
@@ -70,17 +69,13 @@ function renderAll(
     : { subject: subject ?? "", html, text };
 }
 
-/** One SES account in one Region: its rate, its templates, and the emails it delivered. */
 export class StandInAccount {
   accessKeyId = ACCESS_KEY_ID;
   maxSendRate = 1_000_000;
-  /** Whether a send over the rate is throttled. */
   enforcesRate = true;
-  /** Whether the key may call `GetAccount`. */
   isReadable = true;
   readonly templates = new Map<string, StoredTemplate>();
   readonly delivered: DeliveredEmail[] = [];
-  /** Statuses that entries to these recipients get in a bulk call, each used once. */
   readonly entryFailures = new Map<string, string>();
   private sent: { at: number; recipients: number }[] = [];
 
@@ -218,7 +213,6 @@ export class StandInAccount {
     return { Status: "SUCCESS", MessageId: messageId };
   }
 
-  /** The rendered body, or `null` when SES accepts the email and then fails to render it. */
   private readContent(
     { Simple: simple, Template: template }: WireSendEmail["Content"],
     bytes: number,

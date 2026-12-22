@@ -45,7 +45,6 @@ export function unknownOutcome(cause: string): Unknown {
   };
 }
 
-/** An email this module refuses before it reaches SES. */
 export class RefusedEmail extends Error {
   readonly emailError: EmailError;
 

@@ -14,7 +14,6 @@ function sha256(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
 
-/** Signs one `SendEmail` request with Signature Version 4: what the module would hold without the SDK. */
 function sign(host: string, body: string) {
   const time = new Date().toISOString().replace(/[:-]|\.\d{3}/g, "");
   const scope = `${time.slice(0, 8)}/${REGION}/ses/aws4_request`;

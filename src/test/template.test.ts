@@ -13,7 +13,6 @@ import {
   useSes,
 } from "./support/ses";
 
-/** A template of the account that holds `{{name}}` in its subject and its HTML part. */
 const TEMPLATE = process.env.SES_TEST_TEMPLATE ?? "welcome";
 
 describe("SendTemplate", () => {

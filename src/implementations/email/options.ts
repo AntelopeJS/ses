@@ -18,7 +18,6 @@ const TAG_TEXT = /^[\w-]{1,256}$/;
 
 const PRINTABLE_ASCII = /^[ -~]+$/;
 
-/** SES limits the combined length of a header's name and value. */
 const MAX_HEADER_LENGTH = 996;
 
 const PRIORITY_HEADERS: Record<EmailPriority, MessageHeader[]> = {
@@ -45,14 +44,12 @@ function isText(value: JsonValue): value is string {
   return typeof value === "string";
 }
 
-/** SES sends at once and has no per-message schedule. */
 export function refuseSchedule(schedule: ScheduleOptions | undefined): void {
   if (Object.values(schedule ?? {}).some((value) => value !== undefined)) {
     throw unsupported("schedule", "Amazon SES cannot schedule an email");
   }
 }
 
-/** SES replaces a `Message-ID` header with its own value. */
 export function refuseMessageId(messageId: string | undefined): void {
   if (messageId !== undefined) {
     throw unsupported("messageId", "Amazon SES sets the Message-ID itself");
@@ -98,7 +95,6 @@ function toTag(field: string, name: string, value: string): MessageTag {
   return { Name: name, Value: value };
 }
 
-/** Both become SES message tags: a tag as its name with the value `true`, a metadata entry as its key and value. */
 export function toMessageTags({
   tags = [],
   metadata = {},
@@ -147,7 +143,6 @@ export function toHeaders(
   return headers;
 }
 
-/** Reads `configurationSetName`, the one provider option this module knows, and refuses any other. */
 export function readConfigurationSetName(
   options: JsonObject = {},
 ): string | undefined {

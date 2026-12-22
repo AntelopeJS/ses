@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import { setTimeout as sleep } from "node:timers/promises";
 import { Send, SendBatch } from "@antelopejs/interface-email";
 
 import type { StandIn } from "./stand-in/server";
@@ -12,13 +13,16 @@ import {
 
 const EMAIL = { to: recipient("rate"), subject: "Hello", text: "Body" };
 
-/** The most recipients any stretch of 900 ms held. Slack for the network keeps it under a second. */
+const JUST_UNDER_A_SECOND_MS = 900;
+
 function busiestStretch(standIn: StandIn): number {
   const sends = standIn.requests.filter(({ recipients }) => recipients > 0);
   return Math.max(
     ...sends.map(({ at }) =>
       sends
-        .filter((other) => other.at >= at && other.at < at + 900)
+        .filter(
+          (other) => other.at >= at && other.at < at + JUST_UNDER_A_SECOND_MS,
+        )
         .reduce((sum, { recipients }) => sum + recipients, 0),
     ),
   );
@@ -62,12 +66,13 @@ describe("Sending rate", () => {
     const responses = await Promise.all([Send(EMAIL), Send(EMAIL)]);
 
     assert.ok(responses.every(({ success }) => success));
-    assert.ok(performance.now() - started > 900);
+    assert.ok(performance.now() - started > JUST_UNDER_A_SECOND_MS);
   });
 
   it("lets a single send pass before the rest of a batch", async () => {
     ses.configure({ maxSendRate: 2 });
     const batch = SendBatch({ messages: batchMessages(10) });
+    await sleep(100);
     const single = await Send(EMAIL);
     const deliveredBefore = standIn.account.delivered.length;
     await batch;

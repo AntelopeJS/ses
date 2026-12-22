@@ -26,7 +26,6 @@ export interface SesConfig {
   requestTimeout?: number;
 }
 
-/** A checked configuration, with its defaults applied. */
 export interface ResolvedConfig extends Omit<SesConfig, "emailWhitelist"> {
   recipientPatterns: RegExp[];
   requestTimeout: number;
@@ -46,7 +45,6 @@ function configError(key: string, problem: string): Error {
   return new Error(`[ses/email] Invalid config: ${key} ${problem}`);
 }
 
-/** Refuses half-given keys, which would otherwise fall back to the credential chain and send from another account. */
 function checkCredentials(credentials: SesCredentials): void {
   for (const key of ["accessKeyId", "secretAccessKey"] as const) {
     if (!isFilled(credentials[key])) {
@@ -58,7 +56,6 @@ function checkCredentials(credentials: SesCredentials): void {
   }
 }
 
-/** Checks the operator's config, which core passes to `construct` as written, and applies the defaults. */
 export function resolveConfig(config: SesConfig = {}): ResolvedConfig {
   const { emailWhitelist = [], ...rest } = config;
 

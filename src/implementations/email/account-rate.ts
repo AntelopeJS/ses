@@ -4,7 +4,6 @@ import { Logging } from "@antelopejs/interface-core/logging";
 import type { SesClient } from "./client";
 import { type CallResult, type Failure, failure } from "./outcome";
 
-/** The rate of a sandbox account, the lowest SES gives. Used when the key may not read the account's own. */
 const SANDBOX_RATE = 1;
 
 const REFRESH_MS = 3_600_000;
@@ -18,7 +17,6 @@ const LOOKUP_PAUSE_MS = 1000;
 
 const DENIED_ERRORS = new Set(["AccessDeniedException", "NotAuthorized"]);
 
-/** The sending rate to respect: the configured one, else the account's, read once an hour. */
 export class AccountRate {
   private known: number | undefined;
   private refreshAt = 0;
@@ -29,7 +27,6 @@ export class AccountRate {
     private readonly client: SesClient,
   ) {}
 
-  /** The rate in recipients per second, or why SES cannot be asked for it. No email can go out then. */
   async current(): Promise<{ kind: "accepted"; value: number } | Failure> {
     const known = this.configured ?? this.known;
     if (

@@ -20,7 +20,6 @@ export function listOf<T>(isItem: Guard<T>): Guard<T[]> {
   return (value): value is T[] => Array.isArray(value) && value.every(isItem);
 }
 
-/** Accepts an object that holds every required member, any of the optional ones, and no other. */
 export function objectOf<Required extends Guards, Optional extends Guards>(
   required: Required,
   optional: Optional,

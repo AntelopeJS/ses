@@ -21,16 +21,13 @@ import {
 } from "./responses";
 import { getRuntime } from "./runtime";
 
-/** Calls one batch keeps in flight. The account's rate, not this, bounds a batch: see `docs/3.batches.md`. */
 const BATCH_CONCURRENCY = 16;
 
-/** Emails that share their attachments and go in one call, or more when they are too large for it. */
 interface Chunk {
   emails: LiteralEmail[];
   attachments: () => Promise<SesAttachment[]>;
 }
 
-/** Loads the attachments when the first chunk needs them, and once for all chunks that share them. */
 function loadOnce(
   attachments: Attachment[] | undefined,
 ): () => Promise<SesAttachment[]> {
@@ -72,7 +69,6 @@ async function sendChunk(chunk: Chunk): Promise<EmailResponse[]> {
   return responses;
 }
 
-/** Checks one message. Returns the email to send, or the response of a message that needs no call. */
 function prepare(params: EmailParams): LiteralEmail | EmailResponse {
   try {
     return prepareEmail(params) ?? createSuccessResponse();
@@ -90,7 +86,6 @@ function isResponse(
   return "success" in prepared;
 }
 
-/** Sends every message, with as few calls as the messages allow. */
 async function sendAll(messages: EmailParams[]): Promise<EmailResponse[]> {
   const prepared = messages.map(prepare);
   const emails = prepared.filter(
@@ -133,7 +128,6 @@ async function sendAll(messages: EmailParams[]): Promise<EmailResponse[]> {
   });
 }
 
-/** Sends messages one by one, in order, and stops after the first that fails. */
 async function sendUntilFailure(
   messages: EmailParams[],
 ): Promise<EmailResponse[]> {

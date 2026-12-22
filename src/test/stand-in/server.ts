@@ -30,11 +30,11 @@ export interface LoggedRequest {
   operation: string;
   at: number;
   bytes: number;
+  /** The recipients the API took, 0 when it refused the request. */
   recipients: number;
 }
 
 export interface StandInOptions {
-  /** Milliseconds the API takes to answer. */
   latency?: number;
   tls?: ServerOptions;
 }
@@ -45,7 +45,6 @@ const OPERATIONS = new Map([
   ["GET /v2/email/account", "GetAccount"],
 ]);
 
-/** `Credential=<access key>/<date>/<region>/ses/aws4_request` in the `Authorization` header. */
 const CREDENTIAL = /Credential=([^/]+)\/\d+\/([^/]+)\/ses\//;
 
 function answer(response: ServerResponse, status: number, body: string): void {
@@ -56,12 +55,10 @@ function answer(response: ServerResponse, status: number, body: string): void {
   response.end(body);
 }
 
-/** An HTTP server that answers the part of the SES API v2 this module uses. `SOURCES.md` lists what each answer rests on. */
 export class StandIn {
   readonly account = new StandInAccount();
   readonly requests: LoggedRequest[] = [];
   readonly faults: Fault[] = [];
-  /** The Regions the requests were signed for. */
   readonly regions: string[] = [];
   latency: number;
   connections = 0;
@@ -103,7 +100,6 @@ export class StandIn {
     });
   }
 
-  /** Forgets what earlier tests sent and set. */
   reset(): void {
     this.account.reset();
     this.requests.length = 0;
@@ -138,7 +134,6 @@ export class StandIn {
 
     try {
       if (fault?.kind === "error") {
-        this.requests.push({ ...logged, recipients: 0 });
         throw new ApiError(fault.status, fault.type, fault.message);
       }
       this.checkKey(request);
@@ -149,6 +144,7 @@ export class StandIn {
       if (!(error instanceof ApiError)) {
         throw error;
       }
+      this.requests.push({ ...logged, recipients: 0 });
       response.setHeader("x-amzn-ErrorType", error.type);
       answer(
         response,
@@ -214,7 +210,6 @@ export class StandIn {
   }
 }
 
-/** The origin of a server that listens on the loopback address. */
 export function originOf(server: Server, scheme = "http"): string {
   const address = server.address();
   if (!isAddressInfo(address)) {

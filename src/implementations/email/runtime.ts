@@ -3,7 +3,6 @@ import { SesClient } from "./client";
 import { type ResolvedConfig, type SesConfig, resolveConfig } from "./config";
 import { SendGate } from "./gate";
 
-/** What the module holds between `construct` and `destroy`. */
 export interface Runtime {
   config: ResolvedConfig;
   client: SesClient;

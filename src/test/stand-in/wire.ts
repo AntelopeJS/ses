@@ -74,13 +74,11 @@ const ENVELOPE = {
   ),
 };
 
-/** The JSON of a `SendEmail` request, with the members this module sends. */
 export const isSendEmail = objectOf(
   { Content: objectOf({}, { Simple: isSimple, Template: isTemplate }) },
   { ...ENVELOPE, Destination: isDestination, EmailTags: listOf(isPair) },
 );
 
-/** The JSON of a `SendBulkEmail` request, with the members this module sends. */
 export const isSendBulkEmail = objectOf(
   {
     DefaultContent: objectOf({ Template: isTemplate }, {}),
@@ -97,7 +95,6 @@ export type WireBulkEntry = Guarded<typeof isBulkEntry>;
 export type WireSendEmail = Guarded<typeof isSendEmail>;
 export type WireSendBulkEmail = Guarded<typeof isSendBulkEmail>;
 
-/** An email as its recipients get it, whichever call sent it. */
 export interface DeliveredEmail {
   messageId: string;
   operation: "SendEmail" | "SendBulkEmail";

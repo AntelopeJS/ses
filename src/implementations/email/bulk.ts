@@ -12,7 +12,6 @@ import {
 } from "./message";
 import { countRecipients } from "./recipients";
 
-/** SES takes at most 1 MB of input JSON with an inline template. */
 const MAX_BULK_BYTES = 1_000_000;
 
 const MAX_TEMPLATE_DATA_LENGTH = 262_144;
@@ -23,7 +22,6 @@ const PARTS = ["subject", "html", "text"] as const;
 
 type Part = (typeof PARTS)[number];
 
-/** Emails that one `SendBulkEmail` call can hold together. */
 interface BulkGroup {
   attachments: Attachment[] | undefined;
   emails: LiteralEmail[];
@@ -66,7 +64,6 @@ export function groupForBulk(emails: LiteralEmail[]): BulkGroup[] {
   return [...groups.values(), ...alone];
 }
 
-/** Splits emails, in order, so that no part holds more than `limit` recipients unless it is a single email. */
 export function splitByRecipients(
   emails: LiteralEmail[],
   limit: number,
@@ -90,10 +87,6 @@ export function splitByRecipients(
   return parts;
 }
 
-/**
- * Emails as one `SendBulkEmail` request. A body part that is the same in all of them is written in the
- * template. One that differs becomes a tag that each entry fills.
- */
 export function toSendBulkEmail(
   emails: [LiteralEmail, ...LiteralEmail[]],
   attachments: SesAttachment[],
@@ -150,7 +143,6 @@ function fitsBulk(request: SendBulkEmailCommandInput): boolean {
   );
 }
 
-/** Halves emails until each part fits the size limits of a bulk request. */
 export function splitBySize(
   emails: LiteralEmail[],
   attachments: SesAttachment[],

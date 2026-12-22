@@ -13,8 +13,7 @@ import { sendWithFetch } from "./signed-fetch";
 
 const ROUNDS = 5;
 
-/** Milliseconds the stand-in takes to answer where a row measures waiting. An assumption, not a measure of SES. */
-const LATENCY_MS = 50;
+const ASSUMED_LATENCY_MS = 50;
 
 const BULK_SIZE = 50;
 
@@ -58,7 +57,6 @@ interface Load {
   call: () => Promise<void>;
 }
 
-/** What one round of a load took. */
 interface Round {
   callsPerSecond: number;
   cpuMsPerCall: number;
@@ -130,7 +128,6 @@ async function runRound(server: ChildProcess, load: Load): Promise<Round> {
   };
 }
 
-/** Runs the loads in turn, round after round, so that drift favours none. The first round only warms them up. */
 async function compare(server: ChildProcess, loads: Load[]): Promise<Row[]> {
   const rows = loads.map((load): Row => ({ name: load.name, rounds: [] }));
   for (let round = 0; round <= ROUNDS; round += 1) {
@@ -214,7 +211,6 @@ async function compareClients(): Promise<void> {
   print("Client: SendEmail, 8 at once, no latency", rows);
 }
 
-/** Creates a throwaway certificate with the `openssl` command, and hands it to the stand-in's process. */
 function createCertificate(): void {
   const pem = execFileSync(
     "openssl",
@@ -249,18 +245,21 @@ async function compareConcurrency(
   emailsPerCall: number,
   send: (client: SESv2Client) => Promise<void>,
 ): Promise<void> {
-  const rows = await withServer([String(LATENCY_MS)], (server, endpoint) => {
-    const client = openClient(endpoint);
-    return compare(
-      server,
-      [1, 4, 8, 16, 25, 50].map((concurrency) => ({
-        name: `${concurrency} at once`,
-        calls: concurrency * 10,
-        concurrency,
-        call: () => send(client),
-      })),
-    );
-  });
+  const rows = await withServer(
+    [String(ASSUMED_LATENCY_MS)],
+    (server, endpoint) => {
+      const client = openClient(endpoint);
+      return compare(
+        server,
+        [1, 4, 8, 16, 25, 50].map((concurrency) => ({
+          name: `${concurrency} at once`,
+          calls: concurrency * 10,
+          concurrency,
+          call: () => send(client),
+        })),
+      );
+    },
+  );
   print(title, rows, emailsPerCall);
 }
 
@@ -268,12 +267,12 @@ async function main(): Promise<void> {
   await compareClients();
   await compareConnections();
   await compareConcurrency(
-    `Concurrency: SendEmail, ${LATENCY_MS} ms per answer`,
+    `Concurrency: SendEmail, ${ASSUMED_LATENCY_MS} ms per answer`,
     1,
     sendEmail,
   );
   await compareConcurrency(
-    `Concurrency: SendBulkEmail of ${BULK_SIZE} emails, ${LATENCY_MS} ms per answer`,
+    `Concurrency: SendBulkEmail of ${BULK_SIZE} emails, ${ASSUMED_LATENCY_MS} ms per answer`,
     BULK_SIZE,
     sendBulk,
   );

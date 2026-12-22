@@ -12,12 +12,10 @@ interface Grant {
   expiresAt: number;
 }
 
-/** Calls in flight at once, which is also the number of sockets the client keeps. */
 export const MAX_CALLS_IN_FLIGHT = 50;
 
 const SECOND_MS = 1000;
 
-/** How long an email waits for its turn before it is refused unsent. */
 const MAX_WAIT_MS: Record<Lane, number> = { send: 30_000, batch: 600_000 };
 
 /**
@@ -64,7 +62,6 @@ export class SendGate {
     this.pump();
   }
 
-  /** Refuses every email, waiting or to come. */
   close(): void {
     this.closed = true;
     clearTimeout(this.wakeUp);

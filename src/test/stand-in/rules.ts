@@ -5,7 +5,6 @@ import type {
   WireTemplate,
 } from "./wire";
 
-/** An error answer of the API: its HTTP status, its type and its message. */
 export class ApiError extends Error {
   constructor(
     readonly status: number,

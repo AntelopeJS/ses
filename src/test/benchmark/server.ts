@@ -2,7 +2,6 @@ import type { ServerOptions } from "node:https";
 
 import { StandIn } from "../stand-in/server";
 
-/** Runs the stand-in in a process of its own, so that its CPU time is not counted as the client's. */
 async function main(): Promise<void> {
   const [, , latency, tls] = process.argv;
   const options: ServerOptions | undefined = tls
@@ -15,7 +14,8 @@ async function main(): Promise<void> {
     process.send?.({
       endpoint,
       connections: standIn.connections,
-      accepted: standIn.requests.length,
+      accepted: standIn.requests.filter(({ recipients }) => recipients > 0)
+        .length,
     });
   };
   process.on("message", report);

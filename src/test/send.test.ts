@@ -15,7 +15,6 @@ import {
   useSes,
 } from "./support/ses";
 
-/** Bytes that a 7-bit or a text encoding would damage. */
 const BINARY = Buffer.from([0, 255, 128, 13, 10, 200, 7, 61]);
 
 function email(overrides: Partial<EmailParams> = {}): EmailParams {

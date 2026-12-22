@@ -45,7 +45,6 @@ const PROVIDER_CAPABILITIES: ProviderCapabilities = {
   },
 };
 
-/** Prepares and sends one email. A refusal becomes the failed response that names it. */
 async function sendPrepared(
   prepare: () => LiteralEmail | TemplatedEmail | null,
 ): Promise<EmailResponse> {

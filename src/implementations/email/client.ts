@@ -20,10 +20,8 @@ import {
   unknownOutcome,
 } from "./outcome";
 
-/** One attempt of an API call, bounded in time. */
 interface Attempt {
   signal: AbortSignal;
-  /** Whether the request was handed to the network. Before that, SES cannot have taken the email. */
   dispatched: boolean;
 }
 
@@ -31,7 +29,6 @@ const CONNECTION_TIMEOUT_MS = 5000;
 
 const ACCOUNT_LOOKUP_TIMEOUT_MS = 5000;
 
-/** Idle sockets close after this time, before the server drops one just as a request leaves on it. */
 const IDLE_SOCKET_MS = 10_000;
 
 const HTTP_CLIENT_ERROR = 400;
@@ -55,7 +52,6 @@ const UNCONNECTED_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
 
 const UNCONNECTED_TIMEOUT = /did not establish a connection/;
 
-/** Whether the error proves that no connection opened, so that no request left. */
 function neverConnected(error: NodeJS.ErrnoException): boolean {
   return (
     error.syscall === "connect" ||
@@ -107,7 +103,6 @@ function markDispatched(attempt: Attempt) {
     };
 }
 
-/** The SES API v2 calls this module makes. Each makes one attempt and ends within its timeout. */
 export class SesClient {
   private readonly ses: SESv2Client;
   private readonly timeout: number;
@@ -152,7 +147,6 @@ export class SesClient {
     }, this.timeout);
   }
 
-  /** The account's maximum sending rate, in recipients per second. */
   async getMaxSendRate(): Promise<CallResult<number>> {
     const result = await this.attempt(
       (attempt) =>
@@ -174,7 +168,6 @@ export class SesClient {
     this.ses.destroy();
   }
 
-  /** Runs one attempt against a deadline that covers the credentials, the connection, and the whole answer. */
   private async attempt<T>(
     run: (attempt: Attempt) => Promise<T>,
     timeout: number,
