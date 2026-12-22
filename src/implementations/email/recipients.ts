@@ -1,0 +1,142 @@
+import { Logging } from "@antelopejs/interface-core/logging";
+import type { EmailAddress, EmailParams } from "@antelopejs/interface-email";
+
+import { RefusedEmail } from "./outcome";
+import { getRuntime } from "./runtime";
+
+export const MAX_RECIPIENTS = 50;
+
+const PRINTABLE_ASCII = /^[ -~]*$/;
+
+/** UTF-8 bytes that fit, as base64, in the 75 characters RFC 2047 allows an encoded word. */
+const ENCODED_WORD_BYTES = 45;
+
+export interface Recipients {
+  to: string[];
+  cc: string[];
+  bcc: string[];
+}
+
+function isAddressString(address: EmailAddress): address is string {
+  return typeof address === "string";
+}
+
+function toList(
+  addresses: EmailAddress | EmailAddress[] | undefined,
+): EmailAddress[] {
+  if (!addresses) {
+    return [];
+  }
+  return Array.isArray(addresses) ? addresses : [addresses];
+}
+
+function extractEmail(address: EmailAddress): string {
+  return isAddressString(address) ? address : address.email;
+}
+
+function encodeWords(text: string): string {
+  const words: string[] = [];
+  let word = "";
+  for (const character of text) {
+    if (Buffer.byteLength(word + character) > ENCODED_WORD_BYTES) {
+      words.push(word);
+      word = "";
+    }
+    word += character;
+  }
+  words.push(word);
+  return words
+    .map((part) => `=?UTF-8?B?${Buffer.from(part).toString("base64")}?=`)
+    .join(" ");
+}
+
+function quote(text: string): string {
+  return `"${text.replace(/["\\]/g, String.raw`\$&`)}"`;
+}
+
+function formatAddress(address: EmailAddress): string {
+  if (isAddressString(address)) {
+    return address;
+  }
+  const { email, name } = address;
+  if (!name) {
+    return email;
+  }
+  return `${PRINTABLE_ASCII.test(name) ? quote(name) : encodeWords(name)} <${email}>`;
+}
+
+export function formatAddresses(
+  addresses: EmailAddress | EmailAddress[] | undefined,
+): string[] {
+  return toList(addresses).map(formatAddress);
+}
+
+export function getFirstRecipient(to: EmailAddress | EmailAddress[]): string {
+  const first = toList(to)[0];
+  return first ? extractEmail(first) : "";
+}
+
+function filterAllowed(
+  addresses: EmailAddress | EmailAddress[] | undefined,
+): string[] {
+  const patterns = getRuntime().config.recipientPatterns;
+  const allowed = toList(addresses).filter((address) => {
+    const email = extractEmail(address);
+    const isAllowed =
+      patterns.length === 0 || patterns.some((pattern) => pattern.test(email));
+    if (!isAllowed) {
+      Logging.Warn(`[ses/email] Recipient "${email}" filtered by whitelist`);
+    }
+    return isAllowed;
+  });
+  return allowed.map(formatAddress);
+}
+
+/** The recipients the whitelist lets through, or `null` when it leaves no `to` recipient and the email is skipped. */
+export function resolveRecipients(
+  params: Pick<EmailParams, "to" | "cc" | "bcc">,
+): Recipients | null {
+  if (toList(params.to).length === 0) {
+    throw new RefusedEmail("MISSING_RECIPIENT", "The email has no recipient", {
+      field: "to",
+    });
+  }
+
+  const recipients = {
+    to: filterAllowed(params.to),
+    cc: filterAllowed(params.cc),
+    bcc: filterAllowed(params.bcc),
+  };
+  if (recipients.to.length === 0) {
+    Logging.Warn(
+      "[ses/email] All recipients filtered by whitelist, skipping send",
+    );
+    return null;
+  }
+
+  const count = countRecipients(recipients);
+  if (count > MAX_RECIPIENTS) {
+    throw new RefusedEmail(
+      "TOO_MANY_RECIPIENTS",
+      `SES takes at most ${MAX_RECIPIENTS} recipients per email, got ${count}`,
+      { field: "to" },
+    );
+  }
+  return recipients;
+}
+
+export function countRecipients({ to, cc, bcc }: Recipients): number {
+  return to.length + cc.length + bcc.length;
+}
+
+export function resolveSender(from: EmailAddress | undefined): string {
+  const sender = from ?? getRuntime().config.defaultSender;
+  if (!sender) {
+    throw new RefusedEmail(
+      "MISSING_SENDER",
+      "No sender address provided and no default sender configured",
+      { field: "from" },
+    );
+  }
+  return formatAddress(sender);
+}
