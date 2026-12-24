@@ -1,0 +1,150 @@
+import { createReadStream } from "node:fs";
+import type { Attachment as SesAttachment } from "@aws-sdk/client-sesv2";
+import type {
+  Attachment,
+  PathAttachment,
+  UrlAttachment,
+} from "@antelopejs/interface-email";
+
+import { RefusedEmail } from "./outcome";
+
+/** The largest message SES takes, in bytes once its attachments are base64. */
+export const MAX_EMAIL_BYTES = 40_000_000;
+
+const MAX_ATTACHMENT_BYTES = (MAX_EMAIL_BYTES / 4) * 3;
+
+const HTTP_SERVER_ERROR = 500;
+
+const BASE64 = /^[\d+/A-Za-z]*={0,2}$/;
+
+function refuse(
+  { filename }: Attachment,
+  problem: string,
+  retryable = false,
+): RefusedEmail {
+  return new RefusedEmail(
+    "ATTACHMENT_FAILED",
+    `Attachment "${filename}" ${problem}`,
+    { field: "attachments", retryable },
+  );
+}
+
+async function readBounded(
+  attachment: Attachment,
+  source: AsyncIterable<Uint8Array>,
+): Promise<Buffer> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of source) {
+    size += chunk.byteLength;
+    if (size > MAX_ATTACHMENT_BYTES) {
+      throw refuse(attachment, `is over ${MAX_ATTACHMENT_BYTES} bytes`);
+    }
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+async function readFile(attachment: PathAttachment): Promise<Buffer> {
+  return readBounded(attachment, createReadStream(attachment.path));
+}
+
+async function download(
+  attachment: UrlAttachment,
+  timeout: number,
+): Promise<Buffer> {
+  const response = await fetch(attachment.url, {
+    signal: AbortSignal.timeout(timeout),
+  });
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw refuse(
+      attachment,
+      `could not be downloaded: HTTP ${response.status}`,
+      response.status >= HTTP_SERVER_ERROR,
+    );
+  }
+  return response.body
+    ? readBounded(attachment, response.body)
+    : Buffer.alloc(0);
+}
+
+function decodeBase64(attachment: Attachment, content: string): Buffer {
+  const compact = content.replace(/\s/g, "");
+  if (!BASE64.test(compact) || compact.length % 4 === 1) {
+    throw refuse(attachment, "is not valid base64");
+  }
+  return Buffer.from(compact, "base64");
+}
+
+async function readContent(
+  attachment: Attachment,
+  timeout: number,
+): Promise<Uint8Array> {
+  if ("path" in attachment) {
+    return readFile(attachment);
+  }
+  if ("url" in attachment) {
+    return download(attachment, timeout);
+  }
+  return "encoding" in attachment
+    ? decodeBase64(attachment, attachment.content)
+    : attachment.content;
+}
+
+function isInline({ cid, inline }: Attachment): boolean {
+  return inline ?? cid !== undefined;
+}
+
+async function resolveAttachment(
+  attachment: Attachment,
+  timeout: number,
+): Promise<SesAttachment> {
+  let content: Uint8Array;
+  try {
+    content = await readContent(attachment, timeout);
+  } catch (error) {
+    if (error instanceof RefusedEmail) {
+      throw error;
+    }
+    const cause = error instanceof Error ? error.message : String(error);
+    throw refuse(
+      attachment,
+      `could not be read: ${cause}`,
+      "url" in attachment,
+    );
+  }
+  return {
+    FileName: attachment.filename,
+    ContentType: attachment.contentType,
+    ContentId: attachment.cid,
+    ContentDisposition: isInline(attachment) ? "INLINE" : "ATTACHMENT",
+    ContentTransferEncoding: "BASE64",
+    RawContent: content,
+  };
+}
+
+export function encodedSize(attachments: SesAttachment[]): number {
+  return attachments.reduce(
+    (size, { RawContent }) =>
+      size + Math.ceil((RawContent?.byteLength ?? 0) / 3) * 4,
+    0,
+  );
+}
+
+export async function resolveAttachments(
+  attachments: Attachment[],
+  timeout: number,
+): Promise<SesAttachment[]> {
+  const resolved = await Promise.all(
+    attachments.map((attachment) => resolveAttachment(attachment, timeout)),
+  );
+  if (encodedSize(resolved) > MAX_EMAIL_BYTES) {
+    throw new RefusedEmail(
+      "EMAIL_TOO_LARGE",
+      `The attachments are over the ${MAX_EMAIL_BYTES} bytes SES takes per email`,
+      { field: "attachments" },
+    );
+  }
+  return resolved;
+}
