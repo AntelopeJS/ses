@@ -11,6 +11,12 @@ const PRINTABLE_ASCII = /^[ -~]*$/;
 /** UTF-8 bytes that fit, as base64, in the 75 characters RFC 2047 allows an encoded word. */
 const ENCODED_WORD_BYTES = 45;
 
+/** Characters no single address holds, which would let one string carry several. */
+const ADDRESS_BREAKERS = /[\s,;<>"]/;
+
+/** The `Name <address>` form of an address. A name with a separator in it must be quoted, or it reads as another address. */
+const NAMED_ADDRESS = /^(?:"(?:[^"\\\r\n]|\\.)*" *|[^"<>,;\r\n]*)<([^<>]*)>$/;
+
 export interface Recipients {
   to: string[];
   cc: string[];
@@ -34,6 +40,14 @@ function extractEmail(address: EmailAddress): string {
   return isAddressString(address) ? address : address.email;
 }
 
+/** The address alone, without the name a string can carry. */
+function addressOf(address: EmailAddress): string {
+  const email = extractEmail(address);
+  return !isAddressString(address) && address.name
+    ? email
+    : (NAMED_ADDRESS.exec(email)?.[1] ?? email);
+}
+
 function encodeWords(text: string): string {
   const words: string[] = [];
   let word = "";
@@ -54,7 +68,14 @@ function quote(text: string): string {
   return `"${text.replace(/["\\]/g, String.raw`\$&`)}"`;
 }
 
-function formatAddress(address: EmailAddress): string {
+function formatAddress(address: EmailAddress, field: string): string {
+  if (ADDRESS_BREAKERS.test(addressOf(address))) {
+    throw new RefusedEmail(
+      "INVALID_ADDRESS",
+      `${JSON.stringify(extractEmail(address))} is not a single email address. Pass a display name as { email, name } and several addresses as an array`,
+      { field },
+    );
+  }
   if (isAddressString(address)) {
     return address;
   }
@@ -67,8 +88,9 @@ function formatAddress(address: EmailAddress): string {
 
 export function formatAddresses(
   addresses: EmailAddress | EmailAddress[] | undefined,
+  field: string,
 ): string[] {
-  return toList(addresses).map(formatAddress);
+  return toList(addresses).map((address) => formatAddress(address, field));
 }
 
 export function getFirstRecipient(to: EmailAddress | EmailAddress[]): string {
@@ -78,10 +100,11 @@ export function getFirstRecipient(to: EmailAddress | EmailAddress[]): string {
 
 function filterAllowed(
   addresses: EmailAddress | EmailAddress[] | undefined,
+  field: string,
 ): string[] {
   const patterns = getRuntime().config.recipientPatterns;
   const allowed = toList(addresses).filter((address) => {
-    const email = extractEmail(address);
+    const email = addressOf(address);
     const isAllowed =
       patterns.length === 0 || patterns.some((pattern) => pattern.test(email));
     if (!isAllowed) {
@@ -89,7 +112,7 @@ function filterAllowed(
     }
     return isAllowed;
   });
-  return allowed.map(formatAddress);
+  return formatAddresses(allowed, field);
 }
 
 /** The recipients the whitelist lets through, or `null` when it leaves no `to` recipient and the email is skipped. */
@@ -103,9 +126,9 @@ export function resolveRecipients(
   }
 
   const recipients = {
-    to: filterAllowed(params.to),
-    cc: filterAllowed(params.cc),
-    bcc: filterAllowed(params.bcc),
+    to: filterAllowed(params.to, "to"),
+    cc: filterAllowed(params.cc, "cc"),
+    bcc: filterAllowed(params.bcc, "bcc"),
   };
   if (recipients.to.length === 0) {
     Logging.Warn(
@@ -138,5 +161,5 @@ export function resolveSender(from: EmailAddress | undefined): string {
       { field: "from" },
     );
   }
-  return formatAddress(sender);
+  return formatAddress(sender, "from");
 }
