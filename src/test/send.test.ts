@@ -125,6 +125,10 @@ describe("Send with attachments", () => {
 
   before(async () => {
     files = createServer((request, response) => {
+      if (request.url === "/moved.bin") {
+        response.writeHead(302, { location: "/file.bin" }).end();
+        return;
+      }
       response.statusCode = request.url === "/file.bin" ? 200 : 404;
       response.end(BINARY);
     });
@@ -195,6 +199,7 @@ describe("Send with attachments", () => {
     const unreadable: [EmailParams["attachments"], boolean][] = [
       [[{ ...file, path: "/missing/file.bin" }], false],
       [[{ ...file, url: `${url}/other` }], false],
+      [[{ ...file, url: `${url}/moved.bin` }], false],
       [[{ ...file, url: "http://127.0.0.1:1/file.bin" }], true],
       [[{ ...file, content: "not base64!", encoding: "base64" }], false],
     ];
