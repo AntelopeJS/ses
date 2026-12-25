@@ -72,7 +72,7 @@ function checkEnvelope(params: SharedParams): CheckedEnvelope | null {
   const envelope: Envelope = {
     FromEmailAddress: resolveSender(params.from),
     ReplyToAddresses: params.replyTo
-      ? formatAddresses(params.replyTo)
+      ? formatAddresses(params.replyTo, "replyTo")
       : undefined,
     ConfigurationSetName:
       readConfigurationSetName(params.providerOptions) ??

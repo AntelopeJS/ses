@@ -261,6 +261,21 @@ describe("Send refuses what SES cannot honour", () => {
     ],
     ["html", "MISSING_CONTENT", { text: undefined }],
     ["to", "MISSING_RECIPIENT", { to: [] }],
+    ["to", "INVALID_ADDRESS", { to: `${recipient("a")}, ${recipient("b")}` }],
+    [
+      "cc",
+      "INVALID_ADDRESS",
+      { cc: `Ann <${recipient("a")}>, Bob <${recipient("b")}>` },
+    ],
+    [
+      "bcc",
+      "INVALID_ADDRESS",
+      {
+        bcc: { email: `${recipient("a")}>, <${recipient("b")}`, name: "Ann" },
+      },
+    ],
+    ["replyTo", "INVALID_ADDRESS", { replyTo: [`${SENDER};${SENDER}`] }],
+    ["from", "INVALID_ADDRESS", { from: `Ann\r\nB <${SENDER}>` }],
     [
       "to",
       "TOO_MANY_RECIPIENTS",
@@ -305,6 +320,29 @@ describe("Send with a configured module", () => {
     assert.equal(skipped.messageId, undefined);
   });
 
+  it("tests the whitelist on the one address of an entry, not on its name", async () => {
+    ses.configure({ emailWhitelist: [String.raw`\+ok@simulator`] });
+    const allowed = `Ann <${recipient("ok")}>`;
+
+    const packed = await Send(
+      email({ to: `${recipient("no")}, ${recipient("ok")}` }),
+    );
+    const misnamed = await Send(
+      email({ to: `${recipient("ok")} <${recipient("no")}>` }),
+    );
+    const requests = ses.standIn.requests.length;
+    const kept = await Send(email({ to: allowed }));
+
+    assertNotSent(packed, {
+      code: "INVALID_ADDRESS",
+      field: "to",
+      retryable: false,
+    });
+    assert.equal(misnamed.messageId, undefined);
+    assert.equal(requests, 0);
+    assertDelivered(ses, kept, { to: [allowed] });
+  });
+
   it("reports an invalid key as a refusal that no retry fixes", async () => {
     ses.configure({
       region: "eu-west-1",
@@ -319,7 +357,7 @@ describe("Send with a configured module", () => {
   });
 
   it("reports an address SES refuses under SES's own error", async () => {
-    const response = await Send(email({ to: "not an address" }));
+    const response = await Send(email({ to: "not-an-address" }));
 
     assertNotSent(response, { code: "BadRequestException", retryable: false });
   });
