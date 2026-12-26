@@ -54,6 +54,7 @@ async function download(
   timeout: number,
 ): Promise<Buffer> {
   const response = await fetch(attachment.url, {
+    redirect: "manual",
     signal: AbortSignal.timeout(timeout),
   });
   if (!response.ok) {
