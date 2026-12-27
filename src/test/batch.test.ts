@@ -39,6 +39,22 @@ describe("SendBatch", () => {
     }
   });
 
+  it("keeps a default when the message holds the field as undefined", async () => {
+    const result = await SendBatch({
+      defaults: { bcc: recipient("audit"), tracking: { disabled: true } },
+      messages: batchMessages(1, () => ({
+        bcc: undefined,
+        tracking: undefined,
+      })),
+    });
+
+    assertDelivered(ses, result.responses[0], {
+      bcc: [recipient("audit")],
+      openTracking: "DISABLED",
+      clickTracking: "DISABLED",
+    });
+  });
+
   it("fails only the messages at fault, each under its own index", async () => {
     const result = await SendBatch({
       messages: batchMessages(5, (index) => {

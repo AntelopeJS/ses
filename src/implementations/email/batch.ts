@@ -153,11 +153,22 @@ async function sendUntilFailure(
   return responses;
 }
 
+/** An option a message holds as `undefined` is not set, so its default applies. */
+function withDefaults(
+  message: EmailParams,
+  defaults: Partial<EmailParams> | undefined,
+): EmailParams {
+  const set = Object.entries(message).filter(
+    ([, value]) => value !== undefined,
+  );
+  return { ...message, ...defaults, ...Object.fromEntries(set) };
+}
+
 export async function sendBatch(
   params: BatchEmailParams,
 ): Promise<BatchEmailResponse> {
   const { messages, defaults, continueOnError = true } = params;
-  const merged = messages.map((message) => ({ ...defaults, ...message }));
+  const merged = messages.map((message) => withDefaults(message, defaults));
   const runtime = getRuntime();
   const results = continueOnError
     ? await sendAll(runtime, merged)
