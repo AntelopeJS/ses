@@ -33,6 +33,9 @@ export interface ResolvedConfig extends Omit<SesConfig, "emailWhitelist"> {
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 
+/** The longest delay of a Node.js timer. A longer one fires after 1 ms. */
+const MAX_REQUEST_TIMEOUT_MS = 2_147_483_647;
+
 function isFilled(value: unknown): value is string {
   return typeof value === "string" && value !== "";
 }
@@ -67,10 +70,17 @@ export function resolveConfig(config: SesConfig = {}): ResolvedConfig {
       throw configError(key, "must be a positive number");
     }
   }
+  const { requestTimeout = DEFAULT_REQUEST_TIMEOUT_MS } = config;
+  if (requestTimeout > MAX_REQUEST_TIMEOUT_MS) {
+    throw configError(
+      "requestTimeout",
+      `must be at most ${MAX_REQUEST_TIMEOUT_MS}`,
+    );
+  }
 
   return {
     ...rest,
     recipientPatterns: emailWhitelist.map((pattern) => new RegExp(pattern)),
-    requestTimeout: config.requestTimeout ?? DEFAULT_REQUEST_TIMEOUT_MS,
+    requestTimeout: Math.ceil(requestTimeout),
   };
 }
