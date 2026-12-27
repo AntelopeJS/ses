@@ -100,6 +100,23 @@ describe("Bulk calls of SendBatch", () => {
       new Set(["Text 0", "Text 2", "Use {{html}} here"]),
     );
   });
+
+  it("sends text that holds half an emoji alone, so that a refusal of it fails no other message", async () => {
+    await SendBatch({
+      messages: batchMessages(4, (index) =>
+        index === 1 ? { text: "Cut \ud83d" } : { text: `Whole ${index} 😀` },
+      ),
+    });
+
+    const alone = standIn.account.delivered.filter(
+      ({ operation }) => operation === "SendEmail",
+    );
+    assert.deepStrictEqual(
+      alone.map(({ to }) => to),
+      [[recipient(1)]],
+    );
+    assert.equal(standIn.count("SendBulkEmail"), 1);
+  });
 });
 
 describe("Bulk calls of SendBatch, sizes and failures", () => {
