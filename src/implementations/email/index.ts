@@ -98,13 +98,6 @@ function prepareTemplate(
     return prepareTemplatedEmail({ ...rest, variables }, template.id);
   }
 
-  if (subject === undefined) {
-    throw new RefusedEmail(
-      "MISSING_SUBJECT",
-      "An inline template needs a subject",
-      { field: "subject" },
-    );
-  }
   const content = renderInlineTemplate(template.content, variables ?? {});
   return prepareEmail({
     ...rest,

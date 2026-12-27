@@ -89,6 +89,21 @@ describe("SendBatch", () => {
     assertDelivered(ses, result.responses[4], {});
   });
 
+  it("refuses a message without a subject, instead of queuing one SES cannot render", async () => {
+    const result = await SendBatch({
+      messages: batchMessages(3, (index) =>
+        index === 1 ? { subject: undefined } : {},
+      ),
+    });
+
+    assert.deepStrictEqual([result.successful, result.failed], [2, 1]);
+    assertNotSent(result.responses[1], {
+      code: "MISSING_SUBJECT",
+      field: "subject",
+      retryable: false,
+    });
+  });
+
   it("stops at the first failure when continueOnError is false, and sends nothing after it", async () => {
     const result = await SendBatch({
       continueOnError: false,
