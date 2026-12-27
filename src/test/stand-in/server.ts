@@ -61,6 +61,8 @@ export class StandIn {
   readonly faults: Fault[] = [];
   readonly regions: string[] = [];
   latency: number;
+  /** Requests that must be in flight at once before the first is answered. */
+  gather = 0;
   connections = 0;
   inFlight = 0;
   peakInFlight = 0;
@@ -106,6 +108,7 @@ export class StandIn {
     this.faults.length = 0;
     this.regions.length = 0;
     this.latency = 0;
+    this.gather = 0;
     this.connections = 0;
     this.peakInFlight = 0;
   }
@@ -130,6 +133,9 @@ export class StandIn {
       OPERATIONS.get(`${request.method} ${request.url}`) ?? "UnknownOperation";
     const fault = operation === "GetAccount" ? undefined : this.faults.shift();
     const logged = { operation, at, bytes: Buffer.byteLength(text) };
+    while (this.peakInFlight < this.gather && !response.destroyed) {
+      await sleep(1);
+    }
     await sleep(this.latency);
 
     try {

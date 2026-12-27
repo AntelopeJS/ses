@@ -18,6 +18,9 @@ const MAX_TEMPLATE_DATA_LENGTH = 262_144;
 
 const TEMPLATE_TAG = "{{";
 
+/** Half of a surrogate pair, such as an emoji cut by `slice()`. UTF-8 cannot hold it. */
+const LONE_SURROGATE = /\p{Surrogate}/u;
+
 const PARTS = ["subject", "html", "text"] as const;
 
 type Part = (typeof PARTS)[number];
@@ -27,9 +30,15 @@ interface BulkGroup {
   emails: LiteralEmail[];
 }
 
-/** Text that holds a template tag would be substituted, so such an email is sent alone. */
-function hasTemplateTag(content: LiteralContent): boolean {
-  return PARTS.some((part) => content[part]?.includes(TEMPLATE_TAG));
+/**
+ * SES would substitute text that holds a template tag, and may refuse a whole call for text that holds half a
+ * character, so such an email is sent alone.
+ */
+function goesAlone(content: LiteralContent): boolean {
+  return PARTS.some((part) => {
+    const text = content[part] ?? "";
+    return text.includes(TEMPLATE_TAG) || LONE_SURROGATE.test(text);
+  });
 }
 
 /**
@@ -44,7 +53,7 @@ export function groupForBulk(emails: LiteralEmail[]): BulkGroup[] {
 
   for (const email of emails) {
     const { attachments, content, envelope } = email;
-    if (hasTemplateTag(content)) {
+    if (goesAlone(content)) {
       alone.push({ attachments, emails: [email] });
       continue;
     }
