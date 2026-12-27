@@ -1,53 +1,49 @@
-name: "\U0001F41E Bug Report"
-description: Create a report to help us improve Nuxt Content
-labels: ['pending triage']
+name: Bug report
+description: Report a reproducible problem in an AntelopeJS project
+title: "bug: "
 body:
   - type: markdown
     attributes:
-      value: |
-        Please carefully read the contribution docs before creating a bug report
-        👉 https://antelopejs.com/docs/community/how-to-report-bugs
-        Please use one of the templates below to create a minimal reproduction:
-        👉 https://github.com/AntelopeJS/template-blank-typescript for general issues
-  - type: markdown
+      value: >-
+        Do not disclose security vulnerabilities here. Follow the repository's
+        security policy instead.
+  - type: input
+    id: repository
     attributes:
-      value: |
-        Before reporting a bug, please make sure that you have read through our [documentation](https://content.nuxt.com/).
-  - type: textarea
-    id: env
-    attributes:
-      label: Environment
-      placeholder: |
-        - Operating System:      `Darwin`
-        - Node Version:          `v18.16.0`
-        - AntelopeJS Version:    `0.0.1`
-        - Package Manager:       `pnpm@8.7.4`
+      label: Package or repository
+      description: Which AntelopeJS package or repository is affected?
     validations:
       required: true
-  - type: textarea
-    id: reproduction
+  - type: input
+    id: version
     attributes:
-      label: Reproduction
-      description: Please provide a reproduction link. A minimal [reproduction is required](https://antfu.me/posts/why-reproductions-are-required) unless you are absolutely sure that the issue is obvious and the provided information is enough to understand the problem. If a report is vague (e.g. just a generic error message) and has no reproduction, it will receive a "needs reproduction" label. If no reproduction is provided we might close it.
-      placeholder: https://github.com/my/reproduction
+      label: Version
+      description: Which released version or commit are you using?
     validations:
       required: true
   - type: textarea
     id: description
     attributes:
       label: Description
-      description: A clear and concise description of what the bug is. If you intend to submit a PR for this issue, tell us in the description.
+      description: What happened, and what did you expect instead?
     validations:
       required: true
   - type: textarea
-    id: additonal
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Provide the smallest repository, code sample, or steps that reproduce the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include relevant Node.js, package-manager, operating-system, and runtime versions.
+    validations:
+      required: true
+  - type: textarea
+    id: additional-context
     attributes:
       label: Additional context
-      description: If applicable, add any other context or screenshots here.
-  - type: textarea
-    id: logs
-    attributes:
-      label: Logs
-      description: |
-        Optional if provided reproduction. Please try not to insert an image but copy paste the log text.
-      render: shell-script
+      description: Add logs, screenshots, or other context. Remove credentials and private data.

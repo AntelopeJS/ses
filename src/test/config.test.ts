@@ -18,6 +18,11 @@ describe("Configuration", () => {
     ],
     ["a rate of zero", { maxSendRate: 0 }, /maxSendRate/],
     ["a negative timeout", { requestTimeout: -1 }, /requestTimeout/],
+    [
+      "a timeout over what a timer holds",
+      { requestTimeout: 2 ** 31 },
+      /requestTimeout/,
+    ],
     ["a broken whitelist", { emailWhitelist: ["("] }, /regular expression/],
   ];
   for (const [name, config, problem] of refused) {
@@ -25,6 +30,18 @@ describe("Configuration", () => {
       await assert.rejects(construct(config), problem);
     });
   }
+
+  it("downloads an attachment with a timeout that is not a whole number", async () => {
+    ses.configure({ requestTimeout: 1500.5 });
+    const response = await Send({
+      to: recipient("timeout"),
+      subject: "Hello",
+      text: "Body",
+      attachments: [{ filename: "a.txt", url: "data:text/plain,a" }],
+    });
+
+    assertDelivered(ses, response, {});
+  });
 
   it("takes credentials and Region from the AWS chain when it holds none", async () => {
     const chain = {

@@ -23,7 +23,7 @@ The `@antelopejs/interface-core` and `@antelopejs/interface-email` ranges appear
 - `SES_TEST_LIVE=1` runs the same suites on a real account, as `docs/4.testing.md` says. CI never does.
 - `src/test/stand-in/SOURCES.md` lists every behaviour the stand-in models with its source in the AWS documentation. Update it when you change the stand-in.
 - `pnpm run benchmark` measures the choices listed in `docs/3.batches.md`. Update that table when you change one.
-- `playground/` is a pnpm workspace package used by `pnpm dev` (`ajs project dev` with variables from `.env`). On start it sends a real email from `SES_SENDER` to `TEST_EMAIL` (both listed in `.env.exemple`). `pnpm run checks` and CI never run it.
+- `playground/` is a pnpm workspace package used by `pnpm dev` (`ajs project dev` with variables from `.env`). On start it sends a real email from `SES_SENDER` to `TEST_EMAIL` (`playground/README.md` lists every variable). `pnpm run checks` and CI never run it.
 
 <!-- antelopejs-guardrails:start -->
 <!-- Managed by @antelopejs/tooling-configs. `antelopejs-sync` rewrites everything between these markers; write repository-specific guidance outside them. -->

@@ -91,7 +91,15 @@ function checkEnvelope(params: SharedParams): CheckedEnvelope | null {
   );
 }
 
-export function prepareEmail(params: EmailParams): LiteralEmail | null {
+export function prepareEmail(
+  params: SharedParams & Partial<EmailParams>,
+): LiteralEmail | null {
+  const { subject } = params;
+  if (subject === undefined) {
+    throw new RefusedEmail("MISSING_SUBJECT", "The email has no subject", {
+      field: "subject",
+    });
+  }
   if (!params.html && !params.text) {
     throw new RefusedEmail(
       "MISSING_CONTENT",
@@ -104,7 +112,7 @@ export function prepareEmail(params: EmailParams): LiteralEmail | null {
     checked && {
       ...checked,
       content: {
-        subject: params.subject,
+        subject,
         html: params.html || undefined,
         text: params.text || undefined,
       },

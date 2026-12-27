@@ -1,11 +1,17 @@
 import assert from "node:assert";
+import dns from "node:dns";
+import { createServer } from "node:net";
+import { mock } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   type EmailResponse,
   Send,
   SendBatch,
 } from "@antelopejs/interface-email";
 
-import type { Fault } from "./stand-in/server";
+import { destroy } from "../index";
+import { createCertificate } from "./stand-in/certificate";
+import { type Fault, StandIn, originOf } from "./stand-in/server";
 import {
   assertNotSent,
   batchMessages,
@@ -82,6 +88,101 @@ describe("A request that never left", () => {
     ses.configure({ endpoint: "http://127.0.0.1:1", maxSendRate: 10 });
 
     assertNotSent(await Send(EMAIL), { code: "SEND_FAILED", retryable: true });
+  });
+
+  it("is reported as not sent when no address of the host can be reached", async () => {
+    const addresses = [
+      { address: "240.0.0.1", family: 4 },
+      { address: "2001:db8::1", family: 6 },
+    ];
+    const lookup = mock.method(
+      dns,
+      "lookup",
+      (
+        _host: string,
+        _options: dns.LookupAllOptions,
+        done: (error: null, found: typeof addresses) => void,
+      ) => {
+        done(null, addresses);
+      },
+    );
+    try {
+      ses.configure({ endpoint: "http://ses.invalid:1", maxSendRate: 10 });
+      const response = await Send(EMAIL);
+
+      assertNotSent(response, { code: "SEND_FAILED", retryable: true });
+    } finally {
+      lookup.mock.restore();
+    }
+  });
+
+  it("is reported as not sent when the connection does not open within a short requestTimeout", async () => {
+    const lookup = mock.method(dns, "lookup", () => {});
+    try {
+      ses.configure({
+        endpoint: "http://ses.invalid:1",
+        maxSendRate: 10,
+        requestTimeout: TIMEOUT_MS,
+      });
+      const response = await Send(EMAIL);
+
+      assertNotSent(response, { code: "SEND_FAILED", retryable: true });
+    } finally {
+      lookup.mock.restore();
+    }
+  });
+
+  it("is reported as not sent when the certificate of the host is not trusted", async () => {
+    const pem = createCertificate();
+    const untrusted = new StandIn({ tls: { key: pem, cert: pem } });
+    await untrusted.start();
+    try {
+      ses.configure({ endpoint: untrusted.endpoint, maxSendRate: 10 });
+      const response = await Send(EMAIL);
+
+      assertNotSent(response, { code: "SEND_FAILED", retryable: true });
+      assert.equal(untrusted.requests.length, 0);
+    } finally {
+      await untrusted.stop();
+    }
+  });
+
+  it("is reported as not sent when the host closes the connection before TLS is set up", async () => {
+    const closing = createServer((socket) => socket.destroy());
+    await new Promise<void>((resolve) => {
+      closing.listen(0, "127.0.0.1", resolve);
+    });
+    try {
+      ses.configure({
+        endpoint: originOf(closing, "https"),
+        maxSendRate: 10,
+      });
+      const response = await Send(EMAIL);
+
+      assertNotSent(response, { code: "SEND_FAILED", retryable: true });
+    } finally {
+      closing.close();
+    }
+  });
+});
+
+describe("A module destroyed during a batch", () => {
+  const ses = useStandIn();
+  const { standIn } = ses;
+
+  it("still answers which emails SES took, and which are safe to retry", async () => {
+    ses.configure({ maxSendRate: 1 });
+    const batch = SendBatch({ messages: batchMessages(20) });
+    await sleep(300);
+    destroy();
+    const { responses } = await batch;
+
+    assert.equal(standIn.account.delivered.length, 1);
+    assert.equal(responses.length, 20);
+    assert.equal(responses[0]?.success, true);
+    for (const response of responses.slice(1)) {
+      assertNotSent(response, { code: "RATE_LIMITED", retryable: true });
+    }
   });
 });
 

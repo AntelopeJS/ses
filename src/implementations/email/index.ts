@@ -48,6 +48,7 @@ const PROVIDER_CAPABILITIES: ProviderCapabilities = {
 async function sendPrepared(
   prepare: () => LiteralEmail | TemplatedEmail | null,
 ): Promise<EmailResponse> {
+  const runtime = getRuntime();
   try {
     const email = prepare();
     if (!email) {
@@ -55,9 +56,9 @@ async function sendPrepared(
     }
     const attachments = await resolveAttachments(
       email.attachments ?? [],
-      getRuntime().config.requestTimeout,
+      runtime.config.requestTimeout,
     );
-    return toResponse(await deliverOne("send", email, attachments));
+    return toResponse(await deliverOne(runtime, "send", email, attachments));
   } catch (error) {
     if (error instanceof RefusedEmail) {
       return createErrorResponse(error.emailError);
@@ -97,13 +98,6 @@ function prepareTemplate(
     return prepareTemplatedEmail({ ...rest, variables }, template.id);
   }
 
-  if (subject === undefined) {
-    throw new RefusedEmail(
-      "MISSING_SUBJECT",
-      "An inline template needs a subject",
-      { field: "subject" },
-    );
-  }
   const content = renderInlineTemplate(template.content, variables ?? {});
   return prepareEmail({
     ...rest,

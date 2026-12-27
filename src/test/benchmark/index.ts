@@ -1,4 +1,4 @@
-import { type ChildProcess, execFileSync, fork } from "node:child_process";
+import { type ChildProcess, fork } from "node:child_process";
 import path from "node:path";
 import {
   type SendBulkEmailCommandInput,
@@ -9,6 +9,7 @@ import {
 } from "@aws-sdk/client-sesv2";
 
 import { ACCESS_KEY_ID } from "../stand-in/account";
+import { createCertificate } from "../stand-in/certificate";
 import { sendWithFetch } from "./signed-fetch";
 
 const ROUNDS = 5;
@@ -211,21 +212,10 @@ async function compareClients(): Promise<void> {
   print("Client: SendEmail, 8 at once, no latency", rows);
 }
 
-function createCertificate(): void {
-  const pem = execFileSync(
-    "openssl",
-    [
-      ..."req -x509 -newkey rsa:2048 -nodes -days 1".split(" "),
-      ..."-subj /CN=localhost -keyout - -out -".split(" "),
-    ],
-    { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
-  );
+async function compareConnections(): Promise<void> {
+  const pem = createCertificate();
   process.env.BENCHMARK_KEY = pem;
   process.env.BENCHMARK_CERT = pem;
-}
-
-async function compareConnections(): Promise<void> {
-  createCertificate();
   process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
   const rows = await withServer(["0", "tls"], (server, endpoint) => {
     const reused = openClient(endpoint);

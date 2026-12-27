@@ -4,7 +4,7 @@ A local AntelopeJS project that sends one real email through `@antelopejs/ses` w
 
 ## Run it
 
-Set `SES_SENDER`, an identity verified in SES, `TEST_EMAIL`, and the credentials and Region of the AWS SDK, in the environment or in a `.env` file at the repository root. `.env.exemple` lists the variables. Then run the project in watch mode from the repository root:
+Set `SES_SENDER`, an identity verified in SES, `TEST_EMAIL`, and the credentials and Region of the AWS SDK, such as `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION`. Set them in the environment or in a `.env` file at the repository root. Then run the project in watch mode from the repository root:
 
 ```bash
 pnpm dev

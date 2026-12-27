@@ -8,7 +8,7 @@ import {
   type ServerOptions,
   createServer as createTlsServer,
 } from "node:https";
-import type { AddressInfo } from "node:net";
+import type { AddressInfo, Server as NetServer } from "node:net";
 import { text as readText } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -210,7 +210,7 @@ export class StandIn {
   }
 }
 
-export function originOf(server: Server, scheme = "http"): string {
+export function originOf(server: NetServer, scheme = "http"): string {
   const address = server.address();
   if (!isAddressInfo(address)) {
     throw new Error("The server is not listening");
