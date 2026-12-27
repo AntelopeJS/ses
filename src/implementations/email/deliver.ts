@@ -15,7 +15,7 @@ import {
   toSendEmail,
 } from "./message";
 import { type SendOutcome, failure, unknownOutcome } from "./outcome";
-import { type Runtime, getRuntime } from "./runtime";
+import type { Runtime } from "./runtime";
 
 const MAX_ATTEMPTS = 4;
 
@@ -98,7 +98,7 @@ async function atRate<T extends Email>(
     return emails.map(() =>
       failure(
         "RATE_LIMITED",
-        "The email was not sent: too many emails wait for the account's sending rate",
+        "The email was not sent: its turn within the account's sending rate did not come",
         { retryable: true },
       ),
     );
@@ -115,11 +115,11 @@ function isThrottled(outcome: SendOutcome): boolean {
 }
 
 async function retryThrottled<T extends Email>(
+  runtime: Runtime,
   lane: Lane,
   emails: T[],
   call: Call<T>,
 ): Promise<SendOutcome[]> {
-  const runtime = getRuntime();
   let outcomes = await atRate(runtime, lane, emails, call);
   for (
     let attempt = 1;
@@ -140,13 +140,17 @@ async function retryThrottled<T extends Email>(
 }
 
 export async function deliverOne(
+  runtime: Runtime,
   lane: Lane,
   email: Email,
   attachments: SesAttachment[],
 ): Promise<SendOutcome> {
-  const [outcome] = await retryThrottled(lane, [email], async (client) => [
-    await sendOne(client, email, attachments),
-  ]);
+  const [outcome] = await retryThrottled(
+    runtime,
+    lane,
+    [email],
+    async (client) => [await sendOne(client, email, attachments)],
+  );
   return outcome ?? unknownOutcome("no call was made");
 }
 
@@ -155,11 +159,15 @@ export async function deliverOne(
  * sent, so each email then goes alone and only the one at fault fails.
  */
 export async function deliverBulk(
+  runtime: Runtime,
   emails: LiteralEmail[],
   attachments: SesAttachment[],
 ): Promise<SendOutcome[]> {
-  const outcomes = await retryThrottled("batch", emails, (client, pending) =>
-    sendTogether(client, pending, attachments),
+  const outcomes = await retryThrottled(
+    runtime,
+    "batch",
+    emails,
+    (client, pending) => sendTogether(client, pending, attachments),
   );
   if (emails.length === 1) {
     return outcomes;
@@ -168,7 +176,7 @@ export async function deliverBulk(
     outcomes.map(async (outcome, index) => {
       const email = emails[index];
       return email && outcome.kind === "failed" && outcome.reason === "content"
-        ? deliverOne("batch", email, attachments)
+        ? deliverOne(runtime, "batch", email, attachments)
         : outcome;
     }),
   );

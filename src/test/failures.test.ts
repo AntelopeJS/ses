@@ -1,10 +1,12 @@
 import assert from "node:assert";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   type EmailResponse,
   Send,
   SendBatch,
 } from "@antelopejs/interface-email";
 
+import { destroy } from "../index";
 import type { Fault } from "./stand-in/server";
 import {
   assertNotSent,
@@ -82,6 +84,26 @@ describe("A request that never left", () => {
     ses.configure({ endpoint: "http://127.0.0.1:1", maxSendRate: 10 });
 
     assertNotSent(await Send(EMAIL), { code: "SEND_FAILED", retryable: true });
+  });
+});
+
+describe("A module destroyed during a batch", () => {
+  const ses = useStandIn();
+  const { standIn } = ses;
+
+  it("still answers which emails SES took, and which are safe to retry", async () => {
+    ses.configure({ maxSendRate: 1 });
+    const batch = SendBatch({ messages: batchMessages(20) });
+    await sleep(300);
+    destroy();
+    const { responses } = await batch;
+
+    assert.equal(standIn.account.delivered.length, 1);
+    assert.equal(responses.length, 20);
+    assert.equal(responses[0]?.success, true);
+    for (const response of responses.slice(1)) {
+      assertNotSent(response, { code: "RATE_LIMITED", retryable: true });
+    }
   });
 });
 

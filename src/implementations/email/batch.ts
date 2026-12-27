@@ -19,7 +19,7 @@ import {
   createSuccessResponse,
   toResponse,
 } from "./responses";
-import { getRuntime } from "./runtime";
+import { type Runtime, getRuntime } from "./runtime";
 
 const BATCH_CONCURRENCY = 16;
 
@@ -30,19 +30,20 @@ interface Chunk {
 
 function loadOnce(
   attachments: Attachment[] | undefined,
+  timeout: number,
 ): () => Promise<SesAttachment[]> {
   let loading: Promise<SesAttachment[]> | undefined;
-  return () =>
-    (loading ??= resolveAttachments(
-      attachments ?? [],
-      getRuntime().config.requestTimeout,
-    ));
+  return () => (loading ??= resolveAttachments(attachments ?? [], timeout));
 }
 
-function planChunks(emails: LiteralEmail[], rate: number): Chunk[] {
+function planChunks(
+  emails: LiteralEmail[],
+  rate: number,
+  timeout: number,
+): Chunk[] {
   const limit = Math.min(MAX_RECIPIENTS, Math.max(1, Math.floor(rate)));
   return groupForBulk(emails).flatMap((group) => {
-    const attachments = loadOnce(group.attachments);
+    const attachments = loadOnce(group.attachments, timeout);
     return splitByRecipients(group.emails, limit).map((part) => ({
       emails: part,
       attachments,
@@ -50,7 +51,10 @@ function planChunks(emails: LiteralEmail[], rate: number): Chunk[] {
   });
 }
 
-async function sendChunk(chunk: Chunk): Promise<EmailResponse[]> {
+async function sendChunk(
+  runtime: Runtime,
+  chunk: Chunk,
+): Promise<EmailResponse[]> {
   let attachments: SesAttachment[];
   try {
     attachments = await chunk.attachments();
@@ -63,7 +67,7 @@ async function sendChunk(chunk: Chunk): Promise<EmailResponse[]> {
   }
   const responses: EmailResponse[] = [];
   for (const part of splitBySize(chunk.emails, attachments)) {
-    const outcomes = await deliverBulk(part, attachments);
+    const outcomes = await deliverBulk(runtime, part, attachments);
     responses.push(...outcomes.map(toResponse));
   }
   return responses;
@@ -86,7 +90,10 @@ function isResponse(
   return "success" in prepared;
 }
 
-async function sendAll(messages: EmailParams[]): Promise<EmailResponse[]> {
+async function sendAll(
+  runtime: Runtime,
+  messages: EmailParams[],
+): Promise<EmailResponse[]> {
   const prepared = messages.map(prepare);
   const emails = prepared.filter(
     (item): item is LiteralEmail => !isResponse(item),
@@ -94,17 +101,18 @@ async function sendAll(messages: EmailParams[]): Promise<EmailResponse[]> {
   if (emails.length === 0) {
     return prepared.filter(isResponse);
   }
-  const rate = await getRuntime().rate.current();
+  const rate = await runtime.rate.current();
   if (rate.kind === "failed") {
     return prepared.map((item) => (isResponse(item) ? item : toResponse(rate)));
   }
   const answers = new Map<LiteralEmail, EmailResponse>();
-  const pending = planChunks(emails, rate.value).reverse();
+  const { requestTimeout } = runtime.config;
+  const pending = planChunks(emails, rate.value, requestTimeout).reverse();
 
   const work = async (): Promise<void> => {
     let chunk = pending.pop();
     while (chunk) {
-      const responses = await sendChunk(chunk);
+      const responses = await sendChunk(runtime, chunk);
       for (const [index, email] of chunk.emails.entries()) {
         const response = responses[index];
         if (response) {
@@ -129,11 +137,12 @@ async function sendAll(messages: EmailParams[]): Promise<EmailResponse[]> {
 }
 
 async function sendUntilFailure(
+  runtime: Runtime,
   messages: EmailParams[],
 ): Promise<EmailResponse[]> {
   const responses: EmailResponse[] = [];
   for (const message of messages) {
-    const [response] = await sendAll([message]);
+    const [response] = await sendAll(runtime, [message]);
     if (response) {
       responses.push(response);
     }
@@ -149,9 +158,10 @@ export async function sendBatch(
 ): Promise<BatchEmailResponse> {
   const { messages, defaults, continueOnError = true } = params;
   const merged = messages.map((message) => ({ ...defaults, ...message }));
+  const runtime = getRuntime();
   const results = continueOnError
-    ? await sendAll(merged)
-    : await sendUntilFailure(merged);
+    ? await sendAll(runtime, merged)
+    : await sendUntilFailure(runtime, merged);
 
   const responses = results.map(
     (response, index): BatchEmailMessageResponse => ({
