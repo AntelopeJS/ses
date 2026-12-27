@@ -27,6 +27,9 @@ interface Attempt {
 
 const CONNECTION_TIMEOUT_MS = 5000;
 
+/** The part of a call's time its connection may take, so that a connection that never opens fails before the call does. */
+const CONNECTION_SHARE = 0.9;
+
 const ACCOUNT_LOOKUP_TIMEOUT_MS = 5000;
 
 const IDLE_SOCKET_MS = 10_000;
@@ -48,15 +51,47 @@ const CONTENT_ERRORS = new Set(["BadRequestException", "MessageRejected"]);
 
 const DAILY_QUOTA = /daily message quota exceeded/i;
 
-const UNCONNECTED_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
+/** Errors of the host name, the connection, or the check of the certificate, which all come before the request. */
+const UNCONNECTED_CODES = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "CERT_HAS_EXPIRED",
+  "CERT_NOT_YET_VALID",
+  "DEPTH_ZERO_SELF_SIGNED_CERT",
+  "ERR_TLS_CERT_ALTNAME_INVALID",
+  "SELF_SIGNED_CERT_IN_CHAIN",
+  "UNABLE_TO_GET_ISSUER_CERT",
+  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+]);
 
-const UNCONNECTED_TIMEOUT = /did not establish a connection/;
+const UNCONNECTED_MESSAGE =
+  /did not establish a connection|before secure TLS connection was established/;
+
+/** Node's error for a host with several addresses, when the connection to each of them failed. */
+function connectionErrors(error: Error): Error[] {
+  return error instanceof AggregateError
+    ? error.errors.filter((cause) => cause instanceof Error)
+    : [];
+}
+
+function messageOf(error: Error): string {
+  return (
+    error.message ||
+    connectionErrors(error)
+      .map(({ message }) => message)
+      .join(", ")
+  );
+}
 
 function neverConnected(error: NodeJS.ErrnoException): boolean {
+  const causes = connectionErrors(error);
   return (
+    (causes.length > 0 && causes.every(neverConnected)) ||
     error.syscall === "connect" ||
     (error.code !== undefined && UNCONNECTED_CODES.has(error.code)) ||
-    UNCONNECTED_TIMEOUT.test(error.message)
+    UNCONNECTED_MESSAGE.test(error.message)
   );
 }
 
@@ -88,8 +123,8 @@ function classifyError(error: Error, attempt: Attempt): Failure | Unknown {
     return classifyAnswer(error, status);
   }
   return attempt.dispatched && !neverConnected(error)
-    ? unknownOutcome(error.message)
-    : failure("SEND_FAILED", error.message, { retryable: true });
+    ? unknownOutcome(messageOf(error))
+    : failure("SEND_FAILED", messageOf(error), { retryable: true });
 }
 
 /** The last SDK step before the request goes to the HTTP client, once it is signed. */
@@ -120,7 +155,10 @@ export class SesClient {
       credentials: config.credentials,
       maxAttempts: 1,
       requestHandler: {
-        connectionTimeout: Math.min(CONNECTION_TIMEOUT_MS, this.timeout),
+        connectionTimeout: Math.min(
+          CONNECTION_TIMEOUT_MS,
+          this.timeout * CONNECTION_SHARE,
+        ),
         httpAgent: agent,
         httpsAgent: agent,
       },
