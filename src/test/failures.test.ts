@@ -232,6 +232,8 @@ describe("Connections", () => {
   });
 
   it("stay at 50 however many emails are sent at once", async () => {
+    ses.configure({ maxSendRate: 1000 });
+    standIn.gather = 50;
     standIn.latency = 20;
     const responses = await Promise.all(
       Array.from({ length: 200 }, () => Send(EMAIL)),
