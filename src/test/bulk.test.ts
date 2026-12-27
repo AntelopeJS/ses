@@ -124,6 +124,22 @@ describe("Bulk calls of SendBatch, sizes and failures", () => {
     assert.equal(standIn.account.delivered.length, 70);
   });
 
+  it("counts the names of attachments in the 1 MB of a bulk call", async () => {
+    const attachments = Array.from({ length: 400 }, (_, index) => ({
+      filename: `${index}-${"n".repeat(200)}.txt`,
+      contentType: "text/plain",
+      content: Buffer.alloc(1800),
+    }));
+    const result = await SendBatch({
+      defaults: { attachments },
+      messages: batchMessages(4),
+    });
+
+    assert.equal(result.success, true);
+    assert.equal(standIn.count("SendBulkEmail"), 0);
+    assert.equal(standIn.count("SendEmail"), 4);
+  });
+
   it("keeps each failed entry of a bulk call under its own index", async () => {
     standIn.account.entryFailures.set(recipient(1), "MESSAGE_REJECTED");
     standIn.account.entryFailures.set(recipient(3), "TRANSIENT_FAILURE");

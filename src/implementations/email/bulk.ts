@@ -128,13 +128,21 @@ export function toSendBulkEmail(
 
 function fitsBulk(request: SendBulkEmailCommandInput): boolean {
   const template = request.DefaultContent?.Template;
-  const attachments = encodedSize(template?.Attachments ?? []);
+  const attachments = template?.Attachments ?? [];
   const json = JSON.stringify({
     ...request,
-    DefaultContent: template?.TemplateContent,
+    DefaultContent: {
+      Template: {
+        ...template,
+        Attachments: attachments.map((attachment) => ({
+          ...attachment,
+          RawContent: "",
+        })),
+      },
+    },
   });
   return (
-    attachments + Buffer.byteLength(json) <= MAX_BULK_BYTES &&
+    encodedSize(attachments) + Buffer.byteLength(json) <= MAX_BULK_BYTES &&
     (request.BulkEmailEntries ?? []).every(
       ({ ReplacementEmailContent }) =>
         (ReplacementEmailContent?.ReplacementTemplate?.ReplacementTemplateData
