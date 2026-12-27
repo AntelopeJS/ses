@@ -1,19 +1,35 @@
----
-name: "\U0001F4A1 Feature Request"
-about: Suggest an idea or enhancement.
-title: ''
-labels: 'enhancement'
-assignees: ''
----
-
-### Is your feature request related to a problem? Please describe
-<!-- A clear and concise description of what the problem is. Ex. I'm always frustrated when [...] -->
-
-### Describe the solution you'd like
-<!-- A clear and concise description of what you want to happen. -->
-
-### Describe alternatives you've considered
-<!-- A clear and concise description of any alternative solutions or features you've considered. -->
-
-### Additional context
-<!-- Add any other context or screenshots about the feature request here. -->
+name: Feature request
+description: Propose an improvement to an AntelopeJS project
+title: "feat: "
+body:
+  - type: input
+    id: repository
+    attributes:
+      label: Package or repository
+      description: Which AntelopeJS package or repository should change?
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What problem or limitation are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the desired behavior, including an example when useful.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Which alternatives or workarounds have you considered?
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional context
+      description: Add any relevant links, screenshots, or prior art.
