@@ -4,6 +4,7 @@ import type {
   BatchEmailResponse,
   EmailParams,
   EmailResponse,
+  InlineTemplate,
   ProviderCapabilities,
   TemplateEmailParams,
 } from "@antelopejs/interface-email";
@@ -67,6 +68,15 @@ async function sendPrepared(
   }
 }
 
+/** An `id` left undefined names no hosted template, so the content is what to send. */
+function isInlineTemplate(
+  template: TemplateEmailParams["template"],
+): template is InlineTemplate {
+  return (
+    "content" in template && !("id" in template && template.id !== undefined)
+  );
+}
+
 function prepareTemplate(
   params: TemplateEmailParams,
 ): LiteralEmail | TemplatedEmail | null {
@@ -80,7 +90,7 @@ function prepareTemplate(
     );
   }
 
-  if ("id" in template) {
+  if (!isInlineTemplate(template)) {
     if (template.version !== undefined) {
       throw new RefusedEmail(
         "UNSUPPORTED_OPTION",
