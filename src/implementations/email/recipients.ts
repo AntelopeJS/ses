@@ -1,5 +1,9 @@
 import { Logging } from "@antelopejs/interface-core/logging";
-import type { EmailAddress, EmailParams } from "@antelopejs/interface-email";
+import type {
+  EmailAddress,
+  EmailAddressObject,
+  EmailParams,
+} from "@antelopejs/interface-email";
 
 import { RefusedEmail } from "./outcome";
 import { getRuntime } from "./runtime";
@@ -15,7 +19,8 @@ const ENCODED_WORD_BYTES = 45;
 const ADDRESS_BREAKERS = /[\s,;<>"]/;
 
 /** The `Name <address>` form of an address. A name with a separator in it must be quoted, or it reads as another address. */
-const NAMED_ADDRESS = /^(?:"(?:[^"\\\r\n]|\\.)*" *|[^"<>,;\r\n]*)<([^<>]*)>$/;
+const NAMED_ADDRESS =
+  /^(?:"((?:[^"\\\r\n]|\\.)*)" *|([^"<>,;\r\n]*))<([^<>]*)>$/;
 
 export interface Recipients {
   to: string[];
@@ -40,12 +45,18 @@ function extractEmail(address: EmailAddress): string {
   return isAddressString(address) ? address : address.email;
 }
 
+/** Splits the `Name <address>` form. The name is empty when the text is an address alone. */
+function parseAddress(text: string): Required<EmailAddressObject> {
+  const [, quoted, plain = "", email = text] = NAMED_ADDRESS.exec(text) ?? [];
+  return { email, name: quoted?.replace(/\\(.)/g, "$1") ?? plain.trim() };
+}
+
 /** The address alone, without the name a string can carry. */
 function addressOf(address: EmailAddress): string {
   const email = extractEmail(address);
   return !isAddressString(address) && address.name
     ? email
-    : (NAMED_ADDRESS.exec(email)?.[1] ?? email);
+    : parseAddress(email).email;
 }
 
 function encodeWords(text: string): string {
@@ -76,14 +87,13 @@ function formatAddress(address: EmailAddress, field: string): string {
       { field },
     );
   }
-  if (isAddressString(address)) {
-    return address;
+  const text = extractEmail(address);
+  if (!isAddressString(address) && address.name) {
+    const { name } = address;
+    return `${PRINTABLE_ASCII.test(name) ? quote(name) : encodeWords(name)} <${text}>`;
   }
-  const { email, name } = address;
-  if (!name) {
-    return email;
-  }
-  return `${PRINTABLE_ASCII.test(name) ? quote(name) : encodeWords(name)} <${email}>`;
+  const { email, name } = parseAddress(text);
+  return PRINTABLE_ASCII.test(name) ? text : `${encodeWords(name)} <${email}>`;
 }
 
 export function formatAddresses(

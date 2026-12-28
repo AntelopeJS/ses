@@ -94,6 +94,23 @@ describe("Send", () => {
     assert.ok(words.every((word) => word.length <= 75));
   });
 
+  it("encodes a name outside ASCII that a string address carries", async () => {
+    const encoded = `=?UTF-8?B?${Buffer.from('José "B"').toString("base64")}?=`;
+    const response = await Send(
+      email({
+        from: String.raw`"José \"B\"" <${SENDER}>`,
+        to: `José <${recipient("a")}>`,
+        cc: `Ann <${recipient("c")}>`,
+      }),
+    );
+
+    assertDelivered(ses, response, {
+      from: `${encoded} <${SENDER}>`,
+      to: [`=?UTF-8?B?Sm9zw6k=?= <${recipient("a")}>`],
+      cc: [`Ann <${recipient("c")}>`],
+    });
+  });
+
   it("sends tags, metadata, priority, tracking and thread headers", async () => {
     const response = await Send(
       email({
