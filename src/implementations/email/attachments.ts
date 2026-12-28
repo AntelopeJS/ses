@@ -14,7 +14,13 @@ export const MAX_EMAIL_BYTES = 40_000_000;
 
 const MAX_ATTACHMENT_BYTES = (MAX_EMAIL_BYTES / 4) * 3;
 
+const HTTP_REQUEST_TIMEOUT = 408;
+
+const HTTP_TOO_MANY_REQUESTS = 429;
+
 const HTTP_SERVER_ERROR = 500;
+
+const WEB_PROTOCOLS = new Set(["http:", "https:"]);
 
 const BASE64 = /^[\d+/A-Za-z]*={0,2}$/;
 
@@ -59,11 +65,14 @@ async function download(
     signal: AbortSignal.timeout(timeout),
   });
   if (!response.ok) {
+    const { status } = response;
     await response.body?.cancel();
     throw refuse(
       attachment,
-      `could not be downloaded: HTTP ${response.status}`,
-      response.status >= HTTP_SERVER_ERROR,
+      `could not be downloaded: HTTP ${status}`,
+      status >= HTTP_SERVER_ERROR ||
+        status === HTTP_REQUEST_TIMEOUT ||
+        status === HTTP_TOO_MANY_REQUESTS,
     );
   }
   return response.body
@@ -89,6 +98,11 @@ function hasUrl(attachment: Attachment): attachment is UrlAttachment {
 
 function isBase64(attachment: Attachment): attachment is Base64Attachment {
   return "encoding" in attachment && attachment.encoding !== undefined;
+}
+
+/** Whether a download that got no answer may get one later. Any other URL fails the same way each time. */
+function isWebUrl(url: string): boolean {
+  return URL.canParse(url) && WEB_PROTOCOLS.has(new URL(url).protocol);
 }
 
 async function readContent(
@@ -122,7 +136,11 @@ async function resolveAttachment(
       throw error;
     }
     const cause = error instanceof Error ? error.message : String(error);
-    throw refuse(attachment, `could not be read: ${cause}`, hasUrl(attachment));
+    throw refuse(
+      attachment,
+      `could not be read: ${cause}`,
+      hasUrl(attachment) && isWebUrl(attachment.url),
+    );
   }
   return {
     FileName: attachment.filename,

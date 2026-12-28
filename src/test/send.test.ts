@@ -17,6 +17,19 @@ import {
 
 const BINARY = Buffer.from([0, 255, 128, 13, 10, 200, 7, 61]);
 
+const contents = {
+  RawContent: BINARY.toString("base64"),
+  ContentTransferEncoding: "BASE64",
+  ContentDisposition: "ATTACHMENT",
+  FileName: "file.bin",
+  ContentType: "application/octet-stream",
+};
+
+const file = {
+  filename: "file.bin",
+  contentType: "application/octet-stream",
+};
+
 function email(overrides: Partial<EmailParams> = {}): EmailParams {
   return {
     to: recipient("send"),
@@ -129,7 +142,9 @@ describe("Send with attachments", () => {
         response.writeHead(302, { location: "/file.bin" }).end();
         return;
       }
-      response.statusCode = request.url === "/file.bin" ? 200 : 404;
+      const status = /^\/status\/(\d+)$/.exec(request.url ?? "")?.[1];
+      response.statusCode =
+        request.url === "/file.bin" ? 200 : Number(status ?? 404);
       response.end(BINARY);
     });
     await new Promise<void>((resolve) => {
@@ -141,18 +156,6 @@ describe("Send with attachments", () => {
   after(() => {
     files.close();
   });
-
-  const contents = {
-    RawContent: BINARY.toString("base64"),
-    ContentTransferEncoding: "BASE64",
-    ContentDisposition: "ATTACHMENT",
-    FileName: "file.bin",
-    ContentType: "application/octet-stream",
-  };
-  const file = {
-    filename: "file.bin",
-    contentType: "application/octet-stream",
-  };
 
   it("sends the bytes of a buffer, a base64 string, a path and a URL unchanged", async () => {
     const onDisk = path.join(tmpdir(), `ses-attachment-${process.pid}.bin`);
@@ -223,6 +226,11 @@ describe("Send with attachments", () => {
       [[{ ...file, url: `${url}/other` }], false],
       [[{ ...file, url: `${url}/moved.bin` }], false],
       [[{ ...file, url: "http://127.0.0.1:1/file.bin" }], true],
+      [[{ ...file, url: `${url}/status/408` }], true],
+      [[{ ...file, url: `${url}/status/429` }], true],
+      [[{ ...file, url: `${url}/status/503` }], true],
+      [[{ ...file, url: "not a url" }], false],
+      [[{ ...file, url: "ftp://127.0.0.1/file.bin" }], false],
       [[{ ...file, content: "not base64!", encoding: "base64" }], false],
     ];
 
