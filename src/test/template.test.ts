@@ -55,6 +55,17 @@ describe("SendTemplate", () => {
     assertDelivered(ses, response, { html: undefined, text: "Hi Ada" });
   });
 
+  it("renders an inline template that holds an id left undefined", async () => {
+    const template = { id: undefined, type: "text", content: "Hi" } as const;
+    const response = await SendTemplate({
+      to: recipient("inline"),
+      subject: "Hi",
+      template,
+    });
+
+    assertDelivered(ses, response, { subject: "Hi", text: "Hi" });
+  });
+
   it("sends a hosted template by name, with its variables and the email's options", async function sendHosted() {
     if (IS_LIVE && process.env.SES_TEST_TEMPLATE === undefined) {
       this.skip();

@@ -2,6 +2,7 @@ import { createReadStream } from "node:fs";
 import type { Attachment as SesAttachment } from "@aws-sdk/client-sesv2";
 import type {
   Attachment,
+  Base64Attachment,
   PathAttachment,
   UrlAttachment,
 } from "@antelopejs/interface-email";
@@ -13,7 +14,13 @@ export const MAX_EMAIL_BYTES = 40_000_000;
 
 const MAX_ATTACHMENT_BYTES = (MAX_EMAIL_BYTES / 4) * 3;
 
+const HTTP_REQUEST_TIMEOUT = 408;
+
+const HTTP_TOO_MANY_REQUESTS = 429;
+
 const HTTP_SERVER_ERROR = 500;
+
+const WEB_PROTOCOLS = new Set(["http:", "https:"]);
 
 const BASE64 = /^[\d+/A-Za-z]*={0,2}$/;
 
@@ -58,11 +65,14 @@ async function download(
     signal: AbortSignal.timeout(timeout),
   });
   if (!response.ok) {
+    const { status } = response;
     await response.body?.cancel();
     throw refuse(
       attachment,
-      `could not be downloaded: HTTP ${response.status}`,
-      response.status >= HTTP_SERVER_ERROR,
+      `could not be downloaded: HTTP ${status}`,
+      status >= HTTP_SERVER_ERROR ||
+        status === HTTP_REQUEST_TIMEOUT ||
+        status === HTTP_TOO_MANY_REQUESTS,
     );
   }
   return response.body
@@ -78,17 +88,34 @@ function decodeBase64(attachment: Attachment, content: string): Buffer {
   return Buffer.from(compact, "base64");
 }
 
+function hasPath(attachment: Attachment): attachment is PathAttachment {
+  return "path" in attachment && attachment.path !== undefined;
+}
+
+function hasUrl(attachment: Attachment): attachment is UrlAttachment {
+  return "url" in attachment && attachment.url !== undefined;
+}
+
+function isBase64(attachment: Attachment): attachment is Base64Attachment {
+  return "encoding" in attachment && attachment.encoding !== undefined;
+}
+
+/** Whether a download that got no answer may get one later. Any other URL fails the same way each time. */
+function isWebUrl(url: string): boolean {
+  return URL.canParse(url) && WEB_PROTOCOLS.has(new URL(url).protocol);
+}
+
 async function readContent(
   attachment: Attachment,
   timeout: number,
 ): Promise<Uint8Array> {
-  if ("path" in attachment) {
+  if (hasPath(attachment)) {
     return readFile(attachment);
   }
-  if ("url" in attachment) {
+  if (hasUrl(attachment)) {
     return download(attachment, timeout);
   }
-  return "encoding" in attachment
+  return isBase64(attachment)
     ? decodeBase64(attachment, attachment.content)
     : attachment.content;
 }
@@ -112,7 +139,7 @@ async function resolveAttachment(
     throw refuse(
       attachment,
       `could not be read: ${cause}`,
-      "url" in attachment,
+      hasUrl(attachment) && isWebUrl(attachment.url),
     );
   }
   return {
