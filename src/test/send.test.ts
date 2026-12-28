@@ -174,6 +174,28 @@ describe("Send with attachments", () => {
     });
   });
 
+  it("reads an attachment from the source it holds, whatever other source it leaves undefined", async () => {
+    const unset = { path: undefined, url: undefined };
+    const response = await Send(
+      email({
+        attachments: [
+          { ...file, ...unset, content: BINARY, encoding: undefined },
+          {
+            ...file,
+            ...unset,
+            content: BINARY.toString("base64"),
+            encoding: "base64",
+          },
+          { ...file, path: undefined, url: `${url}/file.bin` },
+        ],
+      }),
+    );
+
+    assertDelivered(ses, response, {
+      attachments: [contents, contents, contents],
+    });
+  });
+
   it("sends an attachment with a cid inline", async () => {
     const response = await Send(
       email({

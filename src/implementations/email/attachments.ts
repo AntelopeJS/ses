@@ -2,6 +2,7 @@ import { createReadStream } from "node:fs";
 import type { Attachment as SesAttachment } from "@aws-sdk/client-sesv2";
 import type {
   Attachment,
+  Base64Attachment,
   PathAttachment,
   UrlAttachment,
 } from "@antelopejs/interface-email";
@@ -78,17 +79,29 @@ function decodeBase64(attachment: Attachment, content: string): Buffer {
   return Buffer.from(compact, "base64");
 }
 
+function hasPath(attachment: Attachment): attachment is PathAttachment {
+  return "path" in attachment && attachment.path !== undefined;
+}
+
+function hasUrl(attachment: Attachment): attachment is UrlAttachment {
+  return "url" in attachment && attachment.url !== undefined;
+}
+
+function isBase64(attachment: Attachment): attachment is Base64Attachment {
+  return "encoding" in attachment && attachment.encoding !== undefined;
+}
+
 async function readContent(
   attachment: Attachment,
   timeout: number,
 ): Promise<Uint8Array> {
-  if ("path" in attachment) {
+  if (hasPath(attachment)) {
     return readFile(attachment);
   }
-  if ("url" in attachment) {
+  if (hasUrl(attachment)) {
     return download(attachment, timeout);
   }
-  return "encoding" in attachment
+  return isBase64(attachment)
     ? decodeBase64(attachment, attachment.content)
     : attachment.content;
 }
@@ -109,11 +122,7 @@ async function resolveAttachment(
       throw error;
     }
     const cause = error instanceof Error ? error.message : String(error);
-    throw refuse(
-      attachment,
-      `could not be read: ${cause}`,
-      "url" in attachment,
-    );
+    throw refuse(attachment, `could not be read: ${cause}`, hasUrl(attachment));
   }
   return {
     FileName: attachment.filename,
