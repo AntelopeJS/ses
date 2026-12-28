@@ -15,7 +15,7 @@ The AntelopeJS module that implements `@antelopejs/interface-email` on the Amazo
 
 ## Versioning
 
-The `@antelopejs/interface-core` and `@antelopejs/interface-email` ranges appear in `package.json`, `playground/package.json`, and the compatibility tables of `README.md` and `playground/README.md`; when you change a minimum, change all of them together. Every `@antelopejs/*` range stops below the next minor of its floor. The `dependency:ranges` step of `pnpm run checks` enforces it in every tracked `package.json`.
+The `@antelopejs/interface-core` and `@antelopejs/interface-email` ranges appear in `package.json`, `playground/package.json`, and the compatibility tables of `README.md` and `playground/README.md`; when you change a minimum, change all of them together. Every `@antelopejs/*` range stops below the next minor of its floor. `pnpm run checks` does not check this. The `dependency:ranges` step of `pnpm exec antelopejs-checks --registry` does, in every tracked `package.json`.
 
 ## Tests
 
