@@ -157,6 +157,19 @@ describe("Bulk calls of SendBatch, sizes and failures", () => {
     assert.equal(standIn.count("SendEmail"), 4);
   });
 
+  it("sends an email whose template data is over 262144 characters alone", async () => {
+    const result = await SendBatch({
+      messages: batchMessages(2, (index) => ({
+        text: `${index}${"a".repeat(270_000)}`,
+      })),
+    });
+
+    assert.equal(result.success, true);
+    assert.equal(standIn.count("SendBulkEmail"), 0);
+    assert.equal(standIn.count("SendEmail"), 2);
+    assert.equal(standIn.account.delivered.length, 2);
+  });
+
   it("keeps each failed entry of a bulk call under its own index", async () => {
     standIn.account.entryFailures.set(recipient(1), "MESSAGE_REJECTED");
     standIn.account.entryFailures.set(recipient(3), "TRANSIENT_FAILURE");

@@ -114,10 +114,7 @@ async function sendAll(
     while (chunk) {
       const responses = await sendChunk(runtime, chunk);
       for (const [index, email] of chunk.emails.entries()) {
-        const response = responses[index];
-        if (response) {
-          answers.set(email, response);
-        }
+        answers.set(email, responses[index]);
       }
       chunk = pending.pop();
     }
@@ -143,10 +140,8 @@ async function sendUntilFailure(
   const responses: EmailResponse[] = [];
   for (const message of messages) {
     const [response] = await sendAll(runtime, [message]);
-    if (response) {
-      responses.push(response);
-    }
-    if (!response?.success) {
+    responses.push(response);
+    if (!response.success) {
       break;
     }
   }

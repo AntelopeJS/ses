@@ -37,10 +37,11 @@ describe("Sending rate", () => {
     const responses = await Promise.all(
       Array.from({ length: 12 }, () => Send(EMAIL)),
     );
+    const followUp = await Send(EMAIL);
 
-    assert.ok(responses.every(({ success }) => success));
+    assert.ok([...responses, followUp].every(({ success }) => success));
     assert.equal(standIn.count("GetAccount"), 1);
-    assert.equal(standIn.count("SendEmail"), 12);
+    assert.equal(standIn.count("SendEmail"), 13);
     assert.equal(busiestStretch(standIn), 5);
   });
 
@@ -49,6 +50,7 @@ describe("Sending rate", () => {
     const to = [recipient(1), recipient(2), recipient(3)];
     await Promise.all([1, 2].map(() => Send({ ...EMAIL, to })));
 
+    assert.equal(standIn.count("SendEmail"), 2);
     assert.equal(busiestStretch(standIn), 3);
   });
 
