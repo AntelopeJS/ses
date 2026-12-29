@@ -52,10 +52,6 @@ async function readBounded(
   return Buffer.concat(chunks);
 }
 
-async function readFile(attachment: PathAttachment): Promise<Buffer> {
-  return readBounded(attachment, createReadStream(attachment.path));
-}
-
 async function download(
   attachment: UrlAttachment,
   timeout: number,
@@ -110,7 +106,7 @@ async function readContent(
   timeout: number,
 ): Promise<Uint8Array> {
   if (hasPath(attachment)) {
-    return readFile(attachment);
+    return readBounded(attachment, createReadStream(attachment.path));
   }
   if (hasUrl(attachment)) {
     return download(attachment, timeout);
@@ -118,10 +114,6 @@ async function readContent(
   return isBase64(attachment)
     ? decodeBase64(attachment, attachment.content)
     : attachment.content;
-}
-
-function isInline({ cid, inline }: Attachment): boolean {
-  return inline ?? cid !== undefined;
 }
 
 async function resolveAttachment(
@@ -146,7 +138,10 @@ async function resolveAttachment(
     FileName: attachment.filename,
     ContentType: attachment.contentType,
     ContentId: attachment.cid,
-    ContentDisposition: isInline(attachment) ? "INLINE" : "ATTACHMENT",
+    ContentDisposition:
+      (attachment.inline ?? attachment.cid !== undefined)
+        ? "INLINE"
+        : "ATTACHMENT",
     ContentTransferEncoding: "BASE64",
     RawContent: content,
   };

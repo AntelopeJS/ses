@@ -63,9 +63,6 @@ async function sendTogether(
   attachments: SesAttachment[],
 ): Promise<SendOutcome[]> {
   const [first, ...rest] = emails;
-  if (!first) {
-    return [];
-  }
   if (rest.length === 0) {
     return [await sendOne(client, first, attachments)];
   }
@@ -127,10 +124,9 @@ async function retryThrottled<T extends Email>(
     attempt += 1
   ) {
     await sleep(FIRST_BACKOFF_MS * 2 ** (attempt - 1) * (1 + Math.random()));
-    const throttled = emails.filter((_email, index) => {
-      const outcome = outcomes[index];
-      return outcome !== undefined && isThrottled(outcome);
-    });
+    const throttled = emails.filter((_email, index) =>
+      isThrottled(outcomes[index]),
+    );
     const retried = (await atRate(runtime, lane, throttled, call)).values();
     outcomes = outcomes.map((outcome) =>
       isThrottled(outcome) ? (retried.next().value ?? outcome) : outcome,
@@ -151,7 +147,7 @@ export async function deliverOne(
     [email],
     async (client) => [await sendOne(client, email, attachments)],
   );
-  return outcome ?? unknownOutcome("no call was made");
+  return outcome;
 }
 
 /**
@@ -173,11 +169,10 @@ export async function deliverBulk(
     return outcomes;
   }
   return Promise.all(
-    outcomes.map(async (outcome, index) => {
-      const email = emails[index];
-      return email && outcome.kind === "failed" && outcome.reason === "content"
-        ? deliverOne(runtime, "batch", email, attachments)
-        : outcome;
-    }),
+    outcomes.map(async (outcome, index) =>
+      outcome.kind === "failed" && outcome.reason === "content"
+        ? deliverOne(runtime, "batch", emails[index], attachments)
+        : outcome,
+    ),
   );
 }

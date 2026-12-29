@@ -144,7 +144,6 @@ export class SesClient {
 
   constructor(config: ResolvedConfig) {
     const agent = {
-      keepAlive: true,
       maxSockets: MAX_CALLS_IN_FLIGHT,
       timeout: IDLE_SOCKET_MS,
     };

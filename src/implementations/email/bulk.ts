@@ -166,7 +166,6 @@ export function splitBySize(
 ): LiteralEmail[][] {
   const [first, ...rest] = emails;
   if (
-    !first ||
     rest.length === 0 ||
     fitsBulk(toSendBulkEmail([first, ...rest], attachments))
   ) {

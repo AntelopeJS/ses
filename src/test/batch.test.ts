@@ -2,6 +2,7 @@ import assert from "node:assert";
 import { SendBatch } from "@antelopejs/interface-email";
 
 import {
+  IS_LIVE,
   assertDelivered,
   assertInOrder,
   assertNotSent,
@@ -61,7 +62,7 @@ describe("SendBatch", () => {
         if (index === 1) {
           return { schedule: { sendAt: new Date() } };
         }
-        return index === 3 ? { to: "not an address" } : {};
+        return index === 3 ? { to: "not-an-address" } : {};
       }),
     });
 
@@ -85,7 +86,7 @@ describe("SendBatch", () => {
       field: "schedule",
       retryable: false,
     });
-    assert.equal(result.responses[3]?.recipient, "not an address");
+    assert.equal(result.responses[3]?.recipient, "not-an-address");
     assertDelivered(ses, result.responses[4], {});
   });
 
@@ -124,6 +125,9 @@ describe("SendBatch", () => {
         [1, false],
       ],
     );
+    if (!IS_LIVE) {
+      assert.equal(ses.standIn.account.delivered.length, 1);
+    }
   });
 
   it("answers an empty batch with an empty result", async () => {

@@ -13,7 +13,7 @@ import { text as readText } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { ApiError, badRequest } from "./rules";
-import { StandInAccount } from "./account";
+import { ACCESS_KEY_ID, StandInAccount } from "./account";
 import { isSendBulkEmail, isSendEmail } from "./wire";
 
 /**
@@ -143,7 +143,7 @@ export class StandIn {
         throw new ApiError(fault.status, fault.type, fault.message);
       }
       this.checkKey(request);
-      const { body, recipients } = this.run(operation, text, at);
+      const { body, recipients } = this.run(operation, text);
       this.requests.push({ ...logged, recipients });
       this.reply(response, JSON.stringify(body), fault);
     } catch (error) {
@@ -164,7 +164,7 @@ export class StandIn {
     const [, key, region = ""] =
       CREDENTIAL.exec(request.headers.authorization ?? "") ?? [];
     this.regions.push(region);
-    if (key !== this.account.accessKeyId) {
+    if (key !== ACCESS_KEY_ID) {
       throw new ApiError(
         403,
         "UnrecognizedClientException",
@@ -173,17 +173,16 @@ export class StandIn {
     }
   }
 
-  private run(operation: string, text: string, at: number) {
+  private run(operation: string, text: string) {
     if (operation === "GetAccount") {
       return { body: this.account.describe(), recipients: 0 };
     }
     const input: unknown = JSON.parse(text || "{}");
-    const bytes = Buffer.byteLength(text);
     if (operation === "SendEmail" && isSendEmail(input)) {
-      return this.account.sendEmail(input, bytes, at);
+      return this.account.sendEmail(input);
     }
     if (operation === "SendBulkEmail" && isSendBulkEmail(input)) {
-      return this.account.sendBulkEmail(input, bytes, at);
+      return this.account.sendBulkEmail(input);
     }
     throw badRequest("The request does not match the operation");
   }

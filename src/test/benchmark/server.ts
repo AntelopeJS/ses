@@ -8,7 +8,6 @@ async function main(): Promise<void> {
     ? { key: process.env.BENCHMARK_KEY, cert: process.env.BENCHMARK_CERT }
     : undefined;
   const standIn = new StandIn({ latency: Number(latency), tls: options });
-  standIn.account.enforcesRate = false;
   const endpoint = await standIn.start();
   const report = (): void => {
     process.send?.({
